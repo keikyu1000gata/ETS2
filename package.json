@@ -1,0 +1,9 @@
+{
+  "name": "ets2-jp-highway-board",
+  "version": "1.0.0",
+  "description": "ETS2 TruckersMP Japanese Highway Traffic Board",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
