@@ -1,0 +1,1610 @@
+. public/index.html（GAS の Index.html・ローカル直開き 共通！）
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>欧州高速道路 交通管制表示板 | ETS2 TruckersMP</title>
+<style>
+  :root {
+    --jh-green: #005b3c;
+    --jh-green-dark: #00422b;
+    --jh-white: #f2f5f3;
+    --jh-yellow: #ebba00;
+    --jh-etc: #462a7d;
+    --jh-red: #a31818;
+    --led-bg: #06080a;
+    --led-red: #ff4238;
+    --led-amber: #ffaa18;
+    --led-green: #32ff7a;
+    --led-white: #f2f6fa;
+    --steel-bg: #181b1e;
+    --steel-panel: #22262a;
+    --steel-border: #485058;
+    --highway-font: 'GD-HighwayGothicJA-Custom', 'GD-高速道路ゴシックJA-OTF', 'GD-HighwayGothicJA-OTF', 'GD-高速道路ゴシックJA', 'GD-HighwayGothicJA', 'GD-高速道路ゴシックJA-TTF', 'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+    --highway-font-pure: 'GD-HighwayGothicJA-Custom', 'GD-高速道路ゴシックJA-OTF', 'GD-HighwayGothicJA-OTF', 'GD-高速道路ゴシックJA', 'GD-HighwayGothicJA', 'GD-高速道路ゴシックJA-TTF';
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    font-family: var(--highway-font);
+    background: var(--steel-bg);
+    color: var(--jh-white);
+    min-height: 100vh;
+    letter-spacing: 0.04em;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.font-mode-pure { font-family: var(--highway-font-pure), sans-serif; }
+  body.theme-day { background: #8798a8; }
+
+  .road-strip {
+    height: 8px;
+    background: repeating-linear-gradient(90deg, #25282c 0 56px, #e39a00 56px 84px, #25282c 84px 130px);
+    border-top: 2px solid #dfe5e1;
+    border-bottom: 2px solid #3c4248;
+  }
+  .container { max-width: 1460px; margin: 0 auto; padding: 10px 14px 28px; }
+
+  /* ガントリー */
+  .gantry-frame {
+    background: #25292e; border: 3px solid #525a63; border-radius: 3px;
+    padding: 8px 10px; box-shadow: 0 8px 20px rgba(0,0,0,0.65); margin-bottom: 12px;
+  }
+  .gantry-grid { display: grid; grid-template-columns: 315px 1fr 335px; gap: 10px; align-items: stretch; }
+  @media (max-width: 1100px) { .gantry-grid { grid-template-columns: 1fr; } }
+
+  .jh-sign {
+    position: relative; background: var(--jh-green); border: 3px solid var(--jh-white);
+    border-radius: 6px; padding: 9px 13px; color: var(--jh-white);
+    box-shadow: 0 0 0 2px #003321, 0 4px 10px rgba(0,0,0,0.45);
+  }
+  .route-tag {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #00452d; border: 2px solid var(--jh-white); border-radius: 4px;
+    padding: 2px 7px; font-weight: 700; font-size: 13px; flex-shrink: 0;
+  }
+  .route-tag.ic-box { background: var(--jh-white); color: var(--jh-green-dark); font-size: 12.5px; min-width: 34px; }
+  .route-tag.pm { background: #59226b; }
+  .truck-plate {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #0b4a2b; border: 2px solid #dfe7e1; border-radius: 3px;
+    padding: 1px 7px; font-size: 12px; font-weight: 700; color: #fff;
+  }
+
+  .gantry-left { display: flex; flex-direction: column; justify-content: space-between; }
+  .srv-main-title { font-size: 19px; font-weight: 700; line-height: 1.15; }
+  .srv-meta-bar {
+    margin-top: 7px; padding-top: 5px; border-top: 1.5px solid rgba(242,245,243,0.35);
+    display: flex; justify-content: space-between; font-size: 12px;
+  }
+  .gantry-center { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+  .gantry-dir-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .dir-ja { font-size: 25px; font-weight: 700; line-height: 1.12; letter-spacing: 0.08em; }
+  .dir-en { font-size: 11.5px; opacity: 0.9; letter-spacing: 0.08em; margin-top: 2px; }
+  .gantry-sub-strip { margin-top: 5px; background: rgba(0, 0, 0, 0.28); padding: 2px 10px; border-radius: 3px; font-size: 12px; }
+
+  .gantry-right {
+    background: #202428; border-color: #aeb6bd;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  }
+  .btn-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .hw-btn {
+    font-family: inherit; background: #2d3339; color: var(--jh-white);
+    border: 1.5px solid #9aa4ae; border-radius: 3px; padding: 4px 8px; font-size: 11.5px;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .hw-btn:hover { background: #3b424a; }
+  .hw-btn.green { background: var(--jh-green); border-color: var(--jh-white); }
+  .hw-btn.active { background: var(--jh-yellow); color: #111; border-color: #111; font-weight: 700; }
+
+  .font-bar {
+    border: 1.5px dashed #7fa895; background: #141918; border-radius: 3px;
+    padding: 4px 7px; font-size: 11px; display: flex; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer;
+  }
+  .font-bar.dragover { background: #4a3f10; border-color: var(--jh-yellow); }
+  .status-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 2px; background: #343b42; color: #d0d7dd; }
+  .status-tag.ok { background: #0d5e3b; color: #b6ffda; }
+
+  /* LED・図形板 */
+  .boards-grid { display: grid; grid-template-columns: 470px 1fr; gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 1080px) { .boards-grid { grid-template-columns: 1fr; } }
+
+  .vms-box {
+    background: #121417; border: 4px solid #3b4148; border-radius: 4px;
+    padding: 8px; box-shadow: 0 8px 20px rgba(0,0,0,0.7); display: flex; flex-direction: column;
+  }
+  .vms-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 4px 6px; margin-bottom: 6px; border-bottom: 2px solid #2b3036; font-size: 12px; color: #c2c8ce;
+  }
+  .zebra-mark {
+    display: inline-block; width: 28px; height: 11px;
+    background: repeating-linear-gradient(45deg, var(--jh-yellow) 0 5px, #111 5px 10px);
+    vertical-align: middle; margin-right: 6px;
+  }
+  .vms-screen {
+    background-color: var(--led-bg);
+    background-image: radial-gradient(#12161c 1px, transparent 1px);
+    background-size: 4px 4px;
+    border: 2px solid #000; padding: 14px 14px; flex: 1;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .led-row { font-size: 22px; font-weight: 700; line-height: 1.48; letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .led-row.sm { font-size: 15.5px; line-height: 1.5; font-weight: 600; }
+  .led-red { color: var(--led-red); text-shadow: 0 0 3px rgba(255,66,56,0.45); }
+  .led-amber { color: var(--led-amber); text-shadow: 0 0 3px rgba(255,170,24,0.42); }
+  .led-green { color: var(--led-green); text-shadow: 0 0 3px rgba(50,255,122,0.4); }
+  .led-white { color: var(--led-white); text-shadow: 0 0 2px rgba(242,246,250,0.35); }
+  @keyframes ledAlertBlink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0.48; } }
+  .led-blink { animation: ledAlertBlink 1.4s infinite; }
+  .vms-sep { height: 2px; background: #1d2228; margin: 9px 0; }
+
+  .tab-strip { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
+  .tab-btn {
+    font-family: inherit; background: #1f2328; color: #adb5bd;
+    border: 1px solid #444b54; border-radius: 3px; padding: 4px 9px; font-size: 11.5px; cursor: pointer;
+  }
+  .tab-btn.active { background: var(--jh-green); color: #fff; border-color: var(--jh-white); font-weight: 700; }
+
+  .graphic-map-wrap { position: relative; background: var(--led-bg); border: 2px solid #000; height: 350px; overflow: hidden; }
+  #graphicMapSvg { width: 100%; height: 100%; display: block; user-select: none; }
+  .map-legend {
+    position: absolute; bottom: 6px; left: 8px; background: rgba(6, 8, 10, 0.9);
+    border: 1px solid #3c434a; padding: 3px 8px; font-size: 11px; display: flex; gap: 10px; flex-wrap: wrap;
+  }
+  .lg-dot { display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: middle; }
+
+  /* 位置・トラック管理・ラジオ */
+  .mid-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 1020px) { .mid-grid { grid-template-columns: 1fr; } }
+
+  .ctrl-panel { background: var(--steel-panel); border: 2.5px solid var(--steel-border); border-radius: 4px; padding: 10px 12px; }
+  .panel-top {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 7px; margin-bottom: 8px; border-bottom: 2px solid #363c44; flex-wrap: wrap; gap: 6px;
+  }
+  .seg-group { display: inline-flex; border: 2px solid #7d8790; border-radius: 3px; overflow: hidden; }
+  .seg-btn { font-family: inherit; background: #191c20; color: #adb5bd; border: none; padding: 4px 11px; font-size: 12px; cursor: pointer; }
+  .seg-btn.active { background: var(--jh-green); color: #fff; font-weight: 700; }
+
+  .form-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  .hw-input, .hw-select {
+    font-family: inherit; background: #101215; color: var(--jh-white);
+    border: 1.5px solid #59626b; border-radius: 3px; padding: 5px 8px; font-size: 12.5px;
+  }
+  .hw-input:focus, .hw-select:focus { outline: none; border-color: var(--jh-yellow); }
+
+  .hw-radio-box {
+    background: var(--jh-yellow); color: #111; border: 4px solid #111; border-radius: 6px;
+    padding: 10px 12px; box-shadow: 0 0 0 2px var(--jh-yellow), 0 6px 14px rgba(0,0,0,0.45);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .radio-head {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 2.5px solid #111; padding-bottom: 5px; margin-bottom: 7px; font-weight: 700; font-size: 16px;
+  }
+  .radio-freq { background: #111; color: var(--jh-yellow); padding: 2px 7px; font-size: 12.5px; border-radius: 2px; }
+  .radio-text { background: rgba(255,255,255,0.45); border: 1.5px solid #111; padding: 7px 9px; font-size: 12.5px; line-height: 1.5; font-weight: 700; min-height: 68px; }
+
+  /* 下部IC・料金所 */
+  .bottom-grid { display: grid; grid-template-columns: 440px 1fr; gap: 12px; }
+  @media (max-width: 1100px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+  .ic-board { background: var(--jh-green); border: 4px solid var(--jh-white); border-radius: 6px; padding: 10px 12px; box-shadow: 0 0 0 2px #003522; }
+  .ic-board-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 7px; margin-bottom: 7px; border-bottom: 2px solid var(--jh-white); }
+  .ic-row { display: grid; grid-template-columns: 38px 1fr 110px; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px dashed rgba(242,245,243,0.45); cursor: pointer; }
+  .ic-row:hover { background: rgba(255,255,255,0.1); }
+  .ic-row:last-child { border-bottom: none; }
+  .ic-row.on-route { border-left: 4px solid var(--jh-yellow); padding-left: 6px; }
+  .sapa-row { display: flex; gap: 3px; margin-top: 2px; }
+  .sapa-tag { background: var(--jh-white); color: var(--jh-green-dark); font-size: 9.5px; font-weight: 700; padding: 0 4px; border-radius: 2px; }
+  .ic-led-cell { background: var(--led-bg); border: 1.5px solid #d5dcd8; padding: 3px 6px; text-align: right; font-size: 13px; font-weight: 700; }
+
+  .toll-panel { background: var(--steel-panel); border: 2.5px solid var(--steel-border); border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .gate-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 8px; }
+  .gate-card { background: #171a1d; border: 2px solid #4a525a; border-radius: 3px; cursor: pointer; }
+  .gate-card.active { border-color: var(--jh-yellow); }
+  .gate-top { display: flex; justify-content: space-between; align-items: center; padding: 4px 7px; font-size: 11.5px; font-weight: 700; background: var(--jh-etc); color: #fff; }
+  .gate-top.general { background: var(--jh-green); }
+  .gate-top.promods { background: #5a2270; }
+  .gate-top.closed { background: var(--jh-red); }
+  .gate-body { padding: 6px 8px; font-size: 11.5px; }
+  .gate-meter { height: 5px; background: #0a0c0e; margin: 5px 0; }
+  .gate-meter-fill { height: 100%; }
+
+  .traffic-box { background: #101215; border: 1.5px solid #363d45; padding: 8px; }
+  .traffic-scroll { max-height: 310px; overflow-y: auto; margin-top: 6px; }
+  .traffic-item { display: grid; grid-template-columns: 32px 1fr 78px 72px 72px; align-items: center; gap: 6px; padding: 5px 6px; border-bottom: 1px solid #1e2329; font-size: 12px; cursor: pointer; }
+  .traffic-item:hover { background: #1d2228; }
+
+  .footer-bar { margin-top: 10px; padding: 6px 10px; background: #121518; border: 1px solid #31373e; font-size: 11px; color: #9aa3ac; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+
+  /* タブレット全画面常駐モード */
+  body.kiosk-mode { overflow: hidden; height: 100dvh; }
+  body.kiosk-mode .road-strip,
+  body.kiosk-mode .mid-grid,
+  body.kiosk-mode .toll-panel,
+  body.kiosk-mode .footer-bar,
+  body.kiosk-mode .gantry-right,
+  body.kiosk-mode .tab-strip { display: none !important; }
+  body.kiosk-mode .container { max-width: 100%; height: 100dvh; padding: 8px; display: grid; grid-template-rows: auto 1fr auto; gap: 8px; }
+  body.kiosk-mode .gantry-frame { margin-bottom: 0; padding: 6px 8px; }
+  body.kiosk-mode .gantry-grid { grid-template-columns: 280px 1fr; }
+  body.kiosk-mode .boards-grid { margin-bottom: 0; grid-template-columns: 46% 1fr; min-height: 0; }
+  body.kiosk-mode .vms-box { min-height: 0; }
+  body.kiosk-mode .led-row { font-size: clamp(20px, 2.3vw, 30px); }
+  body.kiosk-mode .led-row.sm { font-size: clamp(14px, 1.4vw, 19px); }
+  body.kiosk-mode .graphic-map-wrap { height: 100%; min-height: 220px; }
+  body.kiosk-mode .bottom-grid { grid-template-columns: 1fr; }
+  body.kiosk-mode .ic-board { padding: 6px 10px; }
+  body.kiosk-mode .ic-board-head { display: none; }
+  body.kiosk-mode #icSequenceList { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px; }
+  body.kiosk-mode .ic-row { border-bottom: none; border-right: 1px dashed rgba(242,245,243,0.4); padding: 3px 6px; }
+  body.kiosk-mode .ic-row:nth-child(n+5) { display: none; }
+
+  .kiosk-hud-controls { display: none; position: fixed; top: 10px; right: 10px; z-index: 999; gap: 6px; opacity: 0.45; transition: opacity 0.2s; }
+  .kiosk-hud-controls:hover, .kiosk-hud-controls:active { opacity: 1; }
+  body.kiosk-mode .kiosk-hud-controls { display: flex; }
+</style>
+</head>
+<body>
+<div class="road-strip"></div>
+
+<div class="kiosk-hud-controls">
+  <button class="hw-btn green" onclick="toggleScopeFromKiosk()">全体/自車</button>
+  <button class="hw-btn" onclick="setMapZoomMode(APP_STATE.mapZoomMode === 'all' ? 'local' : 'all')">全線/拡大</button>
+  <button class="hw-btn" onclick="refreshAllData()">更新</button>
+  <button class="hw-btn active" onclick="toggleKioskMode()">通常画面</button>
+</div>
+
+<div class="container">
+  <header class="gantry-frame">
+    <div class="gantry-grid">
+      <div class="jh-sign gantry-left">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span id="gantryRouteBadge" class="route-tag">E1</span>
+          <div>
+            <div class="srv-main-title" id="gantryServerName">ETS2 Simulation 1</div>
+            <div style="font-size:11px; opacity:0.9;" id="gantryServerSub">接続確認中</div>
+          </div>
+        </div>
+        <div class="srv-meta-bar">
+          <span id="gameClockDisplay">時刻 --:--</span>
+          <span id="totalPlayersDisplay">-- 台</span>
+        </div>
+      </div>
+
+      <div class="jh-sign gantry-center">
+        <div class="gantry-dir-row" id="gantryDirectionContent">
+          <div>
+            <div class="dir-ja">欧州高速道路 本線</div>
+            <div class="dir-en">EUROPEAN MOTORWAY NETWORK</div>
+          </div>
+        </div>
+        <div class="gantry-sub-strip" id="gantrySubBanner">広域情報</div>
+      </div>
+
+      <div class="jh-sign gantry-right">
+        <div class="btn-row">
+          <button class="hw-btn green" id="btnRefreshNow" onclick="refreshAllData()">更新</button>
+          <button class="hw-btn" onclick="toggleKioskMode()">全画面常駐</button>
+          <button class="hw-btn" id="btnThemeToggle" onclick="cycleThemeMode()">夜間</button>
+          <button class="hw-btn" id="btnDemoToggle" onclick="toggleDemoMode()">API接続</button>
+        </div>
+        <div class="btn-row">
+          <select id="selectFontFallbackMode" class="hw-select" style="padding:2px 6px; font-size:11px; flex:1;" onchange="onFontModeChange()">
+            <option value="hybrid">文字: 高速フォント + 欠字補完</option>
+            <option value="pure">文字: 高速フォントのみ(欠字非表示)</option>
+          </select>
+        </div>
+        <label class="font-bar" id="fontDropZone" title="GD-高速道路ゴシックJA (.otf/.ttf) をドロップまたは選択">
+          <span>高速フォント(.otf/.ttf)読込</span>
+          <span class="status-tag" id="fontStatusPill">未読込</span>
+          <input type="file" id="fontFileInput" accept=".otf,.ttf,.woff,.woff2" style="display:none;">
+        </label>
+        <div style="font-size:10.5px; color:#b2bac2; display:flex; justify-content:space-between;">
+          <a href="https://fontfree.me/525" target="_blank" style="color:#ffd95a;">配布元: fontfree.me/525</a>
+          <span id="lastUpdateText">--:--:--</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="boards-grid">
+    <div class="vms-box">
+      <div class="vms-head">
+        <span><span class="zebra-mark"></span>道路情報板 第1情報</span>
+        <span id="vmsBoardModeTag" style="color:var(--led-green);">[広域]</span>
+      </div>
+      <div class="vms-screen">
+        <div class="led-row led-amber" id="vmsLine1">道路情報 初期化中</div>
+        <div class="led-row led-white" id="vmsLine2">最新データを受信しています</div>
+        <div class="led-row led-green" id="vmsLine3">地図・路線図を表示中</div>
+        <div class="vms-sep"></div>
+        <div class="led-row sm led-amber" id="vmsSubLine1">接続待機中</div>
+        <div class="led-row sm led-white" id="vmsSubLine2">しばらくお待ちください</div>
+      </div>
+      <div class="tab-strip">
+        <button class="tab-btn active" onclick="setVmsPage('auto', this)">自動案内</button>
+        <button class="tab-btn" onclick="setVmsPage('worst', this)">渋滞順位</button>
+        <button class="tab-btn" onclick="setVmsPage('detour', this)">迂回情報</button>
+        <button class="tab-btn" onclick="setVmsPage('rules', this)">規制案内</button>
+      </div>
+    </div>
+
+    <div class="vms-box">
+      <div class="vms-head">
+        <span><span class="zebra-mark"></span>図形情報板</span>
+        <div style="display:flex; gap:5px;">
+          <button class="tab-btn active" id="btnMapAll" onclick="setMapZoomMode('all')">広域</button>
+          <button class="tab-btn" id="btnMapLocal" onclick="setMapZoomMode('local')">自車周辺</button>
+        </div>
+      </div>
+      <div class="graphic-map-wrap">
+        <svg id="graphicMapSvg" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="map-legend">
+          <span><i class="lg-dot" style="background:var(--led-red)"></i>渋滞</span>
+          <span><i class="lg-dot" style="background:var(--led-amber)"></i>混雑</span>
+          <span><i class="lg-dot" style="background:var(--led-green)"></i>順調</span>
+          <span><i class="lg-dot" style="background:#ffffff"></i>自車/ピン</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mid-grid">
+    <div class="ctrl-panel">
+      <div class="panel-top">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:14px; font-weight:700;">運行・車両設定</span>
+          <span id="activeTruckPlateBadge" class="truck-plate">品川 100 あ 73-00</span>
+        </div>
+        <div class="seg-group">
+          <button class="seg-btn active" id="btnScopeGlobal" onclick="setScopeMode('global')">全体表示</button>
+          <button class="seg-btn" id="btnScopePlayer" onclick="setScopeMode('player')">自車位置・ルート考慮</button>
+        </div>
+      </div>
+
+      <div class="tab-strip" style="margin-top:0; margin-bottom:8px;">
+        <button class="tab-btn active" id="tabSrcMyTruck" onclick="setLocationSource('mytruck')">マイトラック管理</button>
+        <button class="tab-btn" id="tabSrcManual" onclick="setLocationSource('manual')">IC・経路指定</button>
+        <button class="tab-btn" id="tabSrcTmp" onclick="setLocationSource('tmp')">TMPライブ追跡</button>
+        <button class="tab-btn" id="tabSrcTelemetry" onclick="setLocationSource('telemetry')">実車テレメトリ</button>
+      </div>
+
+      <div id="paneMyTruck">
+        <div class="form-row">
+          <select id="selectMyTruck" class="hw-select" style="min-width:210px;" onchange="onSelectMyTruck()"></select>
+          <button class="hw-btn green" onclick="applyMyTruckMode()">この車両で運行開始</button>
+          <button class="hw-btn" onclick="toggleTruckEditor()">車両登録 / 編集</button>
+          <label style="font-size:11.5px; display:flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" id="chkMapPinMode"> 地図クリックでピン配置
+          </label>
+        </div>
+        <div id="truckEditorBox" style="display:none; margin-top:8px; padding:8px; background:#14171a; border:1px solid #495057;">
+          <div class="form-row">
+            <input type="text" id="trkName" class="hw-input" placeholder="車両名" style="width:165px;">
+            <input type="text" id="trkPlate" class="hw-input" placeholder="ナンバー" style="width:170px;">
+            <input type="number" id="trkCruise" class="hw-input" placeholder="巡航km/h" value="90" style="width:85px;">
+            <input type="text" id="trkTmpId" class="hw-input" placeholder="紐づけTMP ID(任意)" style="width:140px;">
+            <button class="hw-btn green" onclick="saveNewTruck()">保存</button>
+            <button class="hw-btn" onclick="deleteCurrentTruck()">削除</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="paneManual" style="display:none;">
+        <div class="form-row">
+          <select id="selectOriginCity" class="hw-select" onchange="onManualRouteChange()"></select>
+          <span>=&gt;</span>
+          <select id="selectDestCity" class="hw-select" onchange="onManualRouteChange()"></select>
+          <button class="hw-btn green" onclick="applyManualAsPlayer()">適用</button>
+        </div>
+      </div>
+
+      <div id="paneTmp" style="display:none;">
+        <div class="form-row">
+          <input type="text" id="inputTmpQuery" class="hw-input" style="min-width:210px;" placeholder="TruckersMP ID または プレイヤー名">
+          <button class="hw-btn green" onclick="trackTmpPlayer()">検索・追跡</button>
+          <label style="font-size:11.5px; display:flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" id="chkFollowServer" checked> サーバー自動追従
+          </label>
+        </div>
+        <div id="tmpTrackStatus" style="margin-top:5px; font-size:11.5px; color:#b7e5c9;"></div>
+      </div>
+
+      <div id="paneTelemetry" style="display:none;">
+        <div class="form-row">
+          <input type="text" id="inputTelemetryUrl" class="hw-input" value="http://localhost:25555/api/ets2/telemetry" style="width:270px;">
+          <button class="hw-btn green" id="btnStartTelemetry" onclick="toggleTelemetryPolling()">接続</button>
+          <span id="telemetryStatus" style="font-size:11.5px; color:#ffd857;">未接続</span>
+        </div>
+      </div>
+
+      <div class="tab-strip" style="margin-top:8px;">
+        <button class="tab-btn" onclick="applyPreset('calais','duisburg')">C-D線</button>
+        <button class="tab-btn" onclick="applyPreset('frankfurt','prague')">F-P線</button>
+        <button class="tab-btn" onclick="applyPreset('zurich','innsbruck')">アルプス線</button>
+        <button class="tab-btn" onclick="applyPreset('duisburg','munchen')">独縦貫線</button>
+        <button class="tab-btn" onclick="applyPreset('london','frankfurt')">英欧連絡</button>
+      </div>
+    </div>
+
+    <div class="hw-radio-box">
+      <div class="radio-head">
+        <div style="display:flex; align-items:center; gap:7px;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.4">
+            <path d="M12 21v-9M9 21l3-9 3 9M5 9a9 9 0 0 1 14 0M8 12a5 5 0 0 1 8 0"/>
+            <circle cx="12" cy="11" r="1.5" fill="#111"/>
+          </svg>
+          <span>ハイウェイラジオ</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="radio-freq">1620 kHz</span>
+          <button class="hw-btn" id="btnPlayRadio" onclick="toggleHighwayRadioSpeech()" style="background:#111; color:#ebba00; border-color:#111;">音声再生</button>
+        </div>
+      </div>
+      <div class="radio-text" id="radioScriptBox">ハイウェイラジオ欧州線。</div>
+    </div>
+  </section>
+
+  <section class="bottom-grid">
+    <div class="ic-board">
+      <div class="ic-board-head">
+        <div style="font-size:16px; font-weight:700;" id="icSeqTitle">主要都市 所要時間</div>
+        <span class="route-tag ic-box" id="icSeqCountBadge">8都市</span>
+      </div>
+      <div id="icSequenceList"></div>
+    </div>
+
+    <div class="toll-panel">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-size:14px; font-weight:700;">料金所ゲート (サーバー別)</span>
+          <span style="font-size:11px; color:#9da7b0;">紫: ETC/模擬　緑: 非衝突</span>
+        </div>
+        <div class="gate-grid" id="serversGateGrid"></div>
+      </div>
+
+      <div class="traffic-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span style="font-size:13.5px; font-weight:700;" id="trafficListHeader">地点別混雑状況</span>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="inputFilterLocation" class="hw-input" style="padding:2px 7px; font-size:11.5px; width:145px;" placeholder="検索" oninput="renderTrafficList()">
+            <select id="selectFilterType" class="hw-select" style="padding:2px 6px; font-size:11.5px;" onchange="renderTrafficList()">
+              <option value="all">すべて</option>
+              <option value="nearby">周辺700km</option>
+              <option value="Road">幹線道路</option>
+              <option value="City">都市</option>
+              <option value="Port">港</option>
+              <option value="busy">15台以上</option>
+            </select>
+          </div>
+        </div>
+        <div class="traffic-scroll" id="trafficTableScroll"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer-bar">
+    <span id="apiDiagnosticText">接続状態: 初期化中</span>
+    <span id="apiDetailDiagText"></span>
+  </footer>
+</div>
+
+<div class="road-strip"></div>
+
+<script>
+const ETS2_CITIES = [
+  { id: 'glasgow', en: 'Glasgow', ja: 'グラスゴー', x: -50450, z: -42100, c: 'UK', route: 'E5', ic: '01', sapa: ['GS','R','P'] },
+  { id: 'manchester', en: 'Manchester', ja: 'マンチェスター', x: -45850, z: -23200, c: 'UK', route: 'E5', ic: '02', sapa: ['GS','R','P'] },
+  { id: 'birmingham', en: 'Birmingham', ja: 'バーミンガム', x: -44600, z: -16900, c: 'UK', route: 'E5', ic: '03', sapa: ['GS','R'] },
+  { id: 'london', en: 'London', ja: 'ロンドン', x: -39547, z: -11564, c: 'UK', route: 'E5', ic: '04', sapa: ['GS','R','P'] },
+  { id: 'dover', en: 'Dover', ja: 'ドーバー', x: -33322, z: -7884, c: 'UK', route: 'E5', ic: '05', sapa: ['GS','F'], aliases: ['Port of Dover'] },
+  { id: 'calais', en: 'Calais', ja: 'カレー', x: -30363, z: -4986, c: 'FR', route: 'E1', ic: '01', sapa: ['GS','R','F'], aliases: ['Port of Calais'] },
+  { id: 'lille', en: 'Lille', ja: 'リール', x: -26356, z: -3102, c: 'FR', route: 'E1', ic: '02', sapa: ['GS','R'] },
+  { id: 'paris', en: 'Paris', ja: 'パリ', x: -30495, z: 6998, c: 'FR', route: 'E6', ic: '11', sapa: ['GS','R','P'] },
+  { id: 'reims', en: 'Reims', ja: 'ランス', x: -24200, z: 5400, c: 'FR', route: 'E6', ic: '12', sapa: ['GS','P'] },
+  { id: 'metz', en: 'Metz', ja: 'メス', x: -17896, z: 5234, c: 'FR', route: 'E6', ic: '13', sapa: ['GS','R'] },
+  { id: 'strasbourg', en: 'Strasbourg', ja: 'ストラスブール', x: -13125, z: 8339, c: 'FR', route: 'E6', ic: '14', sapa: ['GS','R','P'] },
+  { id: 'lyon', en: 'Lyon', ja: 'リヨン', x: -22457, z: 22198, c: 'FR', route: 'E6', ic: '15', sapa: ['GS','R','P'] },
+  { id: 'brussel', en: 'Brussel', ja: 'ブリュッセル', x: -21933, z: -5337, c: 'BE', route: 'E1', ic: '03', sapa: ['GS','R','P'], aliases: ['Brussels'] },
+  { id: 'liege', en: 'Liège', ja: 'リエージュ', x: -17860, z: -3660, c: 'BE', route: 'E1', ic: '04', sapa: ['GS','P'], aliases: ['Liege'] },
+  { id: 'luxembourg', en: 'Luxembourg', ja: 'ルクセンブルク', x: -16808, z: 2158, c: 'LU', route: 'E6', ic: '09', sapa: ['GS','R'] },
+  { id: 'rotterdam', en: 'Rotterdam', ja: 'ロッテルダム', x: -21469, z: -10891, c: 'NL', route: 'E2', ic: '21', sapa: ['GS','R','F'], aliases: ['Europoort'] },
+  { id: 'amsterdam', en: 'Amsterdam', ja: 'アムステルダム', x: -19576, z: -13517, c: 'NL', route: 'E2', ic: '22', sapa: ['GS','R','P'] },
+  { id: 'groningen', en: 'Groningen', ja: 'フローニンゲン', x: -13895, z: -17684, c: 'NL', route: 'E2', ic: '23', sapa: ['GS','P'] },
+  { id: 'duisburg', en: 'Duisburg', ja: 'デュイスブルク', x: -13114, z: -6371, c: 'DE', route: 'E1', ic: '05', sapa: ['GS','R','P'] },
+  { id: 'dusseldorf', en: 'Düsseldorf', ja: 'デュッセルドルフ', x: -12989, z: -4803, c: 'DE', route: 'E1', ic: '06', sapa: ['GS','R'], aliases: ['Dusseldorf'] },
+  { id: 'koln', en: 'Köln', ja: 'ケルン', x: -12485, z: -2736, c: 'DE', route: 'E1', ic: '07', sapa: ['GS','R','P'], aliases: ['Koln','Cologne'] },
+  { id: 'dortmund', en: 'Dortmund', ja: 'ドルトムント', x: -10283, z: -6446, c: 'DE', route: 'E4', ic: '31', sapa: ['GS','R'] },
+  { id: 'osnabruck', en: 'Osnabrück', ja: 'オスナブリュック', x: -8513, z: -11590, c: 'DE', route: 'E2', ic: '24', sapa: ['GS','P'], aliases: ['Osnabruck'] },
+  { id: 'bremen', en: 'Bremen', ja: 'ブレーメン', x: -6005, z: -16358, c: 'DE', route: 'E2', ic: '25', sapa: ['GS','R'] },
+  { id: 'hamburg', en: 'Hamburg', ja: 'ハンブルク', x: -1666, z: -16912, c: 'DE', route: 'E2', ic: '26', sapa: ['GS','R','P'] },
+  { id: 'kiel', en: 'Kiel', ja: 'キール', x: -1165, z: -22296, c: 'DE', route: 'E2', ic: '27', sapa: ['GS','F'] },
+  { id: 'hannover', en: 'Hannover', ja: 'ハノーファー', x: -2427, z: -11229, c: 'DE', route: 'E4', ic: '32', sapa: ['GS','R','P'], aliases: ['Hanover'] },
+  { id: 'kassel', en: 'Kassel', ja: 'カッセル', x: -3783, z: -4857, c: 'DE', route: 'E4', ic: '33', sapa: ['GS','R','P'] },
+  { id: 'frankfurt', en: 'Frankfurt am Main', ja: 'フランクフルト', x: -6304, z: 2733, c: 'DE', route: 'E1A', ic: '08', sapa: ['GS','R','P'], aliases: ['Frankfurt'] },
+  { id: 'mannheim', en: 'Mannheim', ja: 'マンハイム', x: -7539, z: 6609, c: 'DE', route: 'E4', ic: '34', sapa: ['GS','R'] },
+  { id: 'stuttgart', en: 'Stuttgart', ja: 'シュトゥットガルト', x: -5776, z: 10913, c: 'DE', route: 'E4', ic: '35', sapa: ['GS','R','P'] },
+  { id: 'nurnberg', en: 'Nürnberg', ja: 'ニュルンベルク', x: 2569, z: 6532, c: 'DE', route: 'E1A', ic: '09', sapa: ['GS','R','P'], aliases: ['Nurnberg','Nuremberg'] },
+  { id: 'munchen', en: 'München', ja: 'ミュンヘン', x: 3500, z: 14191, c: 'DE', route: 'E4', ic: '36', sapa: ['GS','R','P'], aliases: ['Munchen','Munich'] },
+  { id: 'erfurt', en: 'Erfurt', ja: 'エアフルト', x: 2180, z: -2929, c: 'DE', route: 'E3', ic: '41', sapa: ['GS','P'] },
+  { id: 'magdeburg', en: 'Magdeburg', ja: 'マグデブルク', x: 4231, z: -10282, c: 'DE', route: 'E3', ic: '42', sapa: ['GS','R'] },
+  { id: 'leipzig', en: 'Leipzig', ja: 'ライプツィヒ', x: 6782, z: -4712, c: 'DE', route: 'E3', ic: '43', sapa: ['GS','R'] },
+  { id: 'dresden', en: 'Dresden', ja: 'ドレスデン', x: 11859, z: -2514, c: 'DE', route: 'E3', ic: '44', sapa: ['GS','R','P'] },
+  { id: 'berlin', en: 'Berlin', ja: 'ベルリン', x: 10183, z: -10001, c: 'DE', route: 'E3', ic: '45', sapa: ['GS','R','P'] },
+  { id: 'rostock', en: 'Rostock', ja: 'ロストック', x: 6166, z: -20612, c: 'DE', route: 'E3', ic: '46', sapa: ['GS','F','P'] },
+  { id: 'zurich', en: 'Zürich', ja: 'チューリッヒ', x: -7576, z: 17110, c: 'CH', route: 'C1', ic: '51', sapa: ['GS','R','P'], aliases: ['Zurich'] },
+  { id: 'bern', en: 'Bern', ja: 'ベルン', x: -12098, z: 19388, c: 'CH', route: 'C1', ic: '52', sapa: ['GS','R'], aliases: ['Berne'] },
+  { id: 'geneve', en: 'Genève', ja: 'ジュネーブ', x: -16908, z: 23338, c: 'CH', route: 'C1', ic: '53', sapa: ['GS','P'], aliases: ['Geneve','Geneva'] },
+  { id: 'innsbruck', en: 'Innsbruck', ja: 'インスブルック', x: 2250, z: 19214, c: 'AT', route: 'C1', ic: '54', sapa: ['GS','R','P'] },
+  { id: 'salzburg', en: 'Salzburg', ja: 'ザルツブルク', x: 10025, z: 16210, c: 'AT', route: 'C1', ic: '55', sapa: ['GS','R'] },
+  { id: 'linz', en: 'Linz', ja: 'リンツ', x: 15810, z: 13231, c: 'AT', route: 'E7', ic: '61', sapa: ['GS','P'] },
+  { id: 'wien', en: 'Wien', ja: 'ウィーン', x: 23843, z: 11859, c: 'AT', route: 'E7', ic: '62', sapa: ['GS','R','P'], aliases: ['Vienna'] },
+  { id: 'graz', en: 'Graz', ja: 'グラーツ', x: 20591, z: 19795, c: 'AT', route: 'C1', ic: '56', sapa: ['GS','R'] },
+  { id: 'klagenfurt', en: 'Klagenfurt', ja: 'クラーゲンフルト', x: 15685, z: 22923, c: 'AT', route: 'C1', ic: '57', sapa: ['GS','P'] },
+  { id: 'torino', en: 'Torino', ja: 'トリノ', x: -12839, z: 31135, c: 'IT', route: 'C1', ic: '58', sapa: ['GS','R'], aliases: ['Turin'] },
+  { id: 'milano', en: 'Milano', ja: 'ミラノ', x: -6616, z: 28983, c: 'IT', route: 'C1', ic: '59', sapa: ['GS','R','P'], aliases: ['Milan'] },
+  { id: 'verona', en: 'Verona', ja: 'ヴェローナ', x: 119, z: 29489, c: 'IT', route: 'C1', ic: '60', sapa: ['GS','R'] },
+  { id: 'venezia', en: 'Venezia', ja: 'ヴェネツィア', x: 6437, z: 29796, c: 'IT', route: 'C1', ic: '61', sapa: ['GS','F'], aliases: ['Venice'] },
+  { id: 'prague', en: 'Praha', ja: 'プラハ', x: 14300, z: 3979, c: 'CZ', route: 'E1A', ic: '10', sapa: ['GS','R','P'], aliases: ['Prague'] },
+  { id: 'brno', en: 'Brno', ja: 'ブルノ', x: 23061, z: 7244, c: 'CZ', route: 'E7', ic: '63', sapa: ['GS','R'] },
+  { id: 'bratislava', en: 'Bratislava', ja: 'ブラチスラヴァ', x: 26756, z: 12075, c: 'SK', route: 'E7', ic: '64', sapa: ['GS','R'] },
+  { id: 'budapest', en: 'Budapest', ja: 'ブダペスト', x: 34375, z: 16210, c: 'HU', route: 'E7', ic: '65', sapa: ['GS','R','P'] },
+  { id: 'wroclaw', en: 'Wrocław', ja: 'ヴロツワフ', x: 24570, z: -2016, c: 'PL', route: 'E7', ic: '66', sapa: ['GS','R'], aliases: ['Wroclaw'] },
+  { id: 'poznan', en: 'Poznań', ja: 'ポズナン', x: 23828, z: -10287, c: 'PL', route: 'E3', ic: '47', sapa: ['GS','R'], aliases: ['Poznan'] },
+  { id: 'warszawa', en: 'Warszawa', ja: 'ワルシャワ', x: 37417, z: -10343, c: 'PL', route: 'E7', ic: '67', sapa: ['GS','R','P'], aliases: ['Warsaw'] },
+  { id: 'krakow', en: 'Kraków', ja: 'クラクフ', x: 34738, z: 3532, c: 'PL', route: 'E7', ic: '68', sapa: ['GS','R'], aliases: ['Krakow'] },
+  { id: 'gdansk', en: 'Gdańsk', ja: 'グダニスク', x: 29486, z: -22274, c: 'PL', route: 'E3', ic: '48', sapa: ['GS','F'], aliases: ['Gdansk'] },
+  { id: 'kobenhavn', en: 'København', ja: 'コペンハーゲン', x: 8742, z: -29291, c: 'DK', route: 'E8', ic: '81', sapa: ['GS','R','P'], aliases: ['Copenhagen'] },
+  { id: 'malmo', en: 'Malmö', ja: 'マルメ', x: 10940, z: -29700, c: 'SE', route: 'E8', ic: '82', sapa: ['GS','P'], aliases: ['Malmo'] },
+  { id: 'goteborg', en: 'Göteborg', ja: 'ヨーテボリ', x: 8810, z: -41664, c: 'SE', route: 'E8', ic: '83', sapa: ['GS','R','F'], aliases: ['Gothenburg'] },
+  { id: 'oslo', en: 'Oslo', ja: 'オスロ', x: 4391, z: -53411, c: 'NO', route: 'E8', ic: '84', sapa: ['GS','R','P'] },
+  { id: 'bergen', en: 'Bergen', ja: 'ベルゲン', x: -7500, z: -54500, c: 'NO', route: 'E8', ic: '85', sapa: ['GS','F'] },
+  { id: 'stockholm', en: 'Stockholm', ja: 'ストックホルム', x: 25768, z: -49880, c: 'SE', route: 'E8', ic: '86', sapa: ['GS','R','F'] },
+  { id: 'kirkenes', en: 'Kirkenes', ja: 'キルケネス', x: 32500, z: -64000, c: 'NO', route: 'PM1', ic: '99', sapa: ['GS','R'], promods: true, aliases: ['Kirkenes Quarry'] }
+];
+
+const ETS2_HIGHWAYS = [
+  ['glasgow','manchester','E5'], ['manchester','birmingham','E5'], ['birmingham','london','E5'], ['london','dover','E5'], ['dover','calais','E5'],
+  ['calais','lille','E1'], ['lille','brussel','E1'], ['brussel','liege','E1'], ['liege','duisburg','E1'], ['brussel','rotterdam','E2'],
+  ['duisburg','dusseldorf','E1'], ['dusseldorf','koln','E1'], ['calais','duisburg','E1'],
+  ['koln','frankfurt','E1A'], ['frankfurt','nurnberg','E1A'], ['nurnberg','prague','E1A'], ['frankfurt','prague','E1A'],
+  ['rotterdam','amsterdam','E2'], ['amsterdam','groningen','E2'], ['groningen','osnabruck','E2'], ['osnabruck','bremen','E2'], ['bremen','hamburg','E2'], ['hamburg','kiel','E2'],
+  ['duisburg','dortmund','E2'], ['dortmund','osnabruck','E2'],
+  ['hamburg','hannover','E4'], ['hannover','kassel','E4'], ['kassel','frankfurt','E4'], ['dortmund','hannover','E4'], ['dortmund','kassel','E4'],
+  ['frankfurt','mannheim','E4'], ['mannheim','stuttgart','E4'], ['stuttgart','munchen','E4'], ['nurnberg','munchen','E4'], ['munchen','innsbruck','E4'], ['munchen','salzburg','E4'],
+  ['hamburg','rostock','E3'], ['rostock','berlin','E3'], ['hamburg','berlin','E3'], ['hannover','magdeburg','E3'], ['magdeburg','berlin','E3'], ['magdeburg','leipzig','E3'],
+  ['kassel','erfurt','E3'], ['erfurt','leipzig','E3'], ['erfurt','nurnberg','E3'], ['leipzig','dresden','E3'], ['berlin','dresden','E3'], ['dresden','prague','E3'],
+  ['berlin','poznan','E3'], ['poznan','gdansk','E3'], ['gdansk','warszawa','E3'],
+  ['calais','paris','E6'], ['lille','paris','E6'], ['paris','reims','E6'], ['reims','metz','E6'], ['brussel','luxembourg','E6'], ['luxembourg','metz','E6'],
+  ['metz','strasbourg','E6'], ['strasbourg','mannheim','E6'], ['strasbourg','zurich','E6'], ['paris','lyon','E6'], ['lyon','geneve','E6'], ['lyon','torino','E6'],
+  ['zurich','bern','C1'], ['bern','geneve','C1'], ['zurich','stuttgart','C1'], ['zurich','innsbruck','C1'], ['zurich','milano','C1'],
+  ['innsbruck','salzburg','C1'], ['innsbruck','verona','C1'], ['salzburg','klagenfurt','C1'], ['klagenfurt','graz','C1'], ['klagenfurt','venezia','C1'],
+  ['torino','milano','C1'], ['milano','verona','C1'], ['verona','venezia','C1'],
+  ['prague','brno','E7'], ['nurnberg','linz','E7'], ['salzburg','linz','E7'], ['linz','wien','E7'], ['prague','linz','E7'], ['brno','wien','E7'],
+  ['wien','graz','E7'], ['wien','bratislava','E7'], ['bratislava','budapest','E7'], ['dresden','wroclaw','E7'], ['prague','wroclaw','E7'],
+  ['wroclaw','poznan','E7'], ['wroclaw','krakow','E7'], ['poznan','warszawa','E7'], ['krakow','warszawa','E7'],
+  ['kiel','kobenhavn','E8'], ['rostock','kobenhavn','E8'], ['kobenhavn','malmo','E8'], ['malmo','goteborg','E8'], ['malmo','stockholm','E8'],
+  ['goteborg','oslo','E8'], ['oslo','bergen','E8'], ['oslo','stockholm','E8'], ['oslo','kirkenes','PM1']
+];
+
+const CITY_MAP = {};
+ETS2_CITIES.forEach(c => { CITY_MAP[c.id] = c; });
+
+const DEFAULT_TRUCKS = [
+  { id: 't1', name: 'Scania S730', plate: '品川 100 あ 73-00', cruiseKmh: 90, tmpId: '' },
+  { id: 't2', name: 'Volvo FH16', plate: '横浜 100 い 16-75', cruiseKmh: 110, tmpId: '' }
+];
+
+const APP_STATE = {
+  servers: [
+    { id: 4, mapid: 4, game: 'ETS2', name: 'Simulation 1', shortname: 'EU SIM 1', online: true, players: 0, queue: 0, maxplayers: 4200, speedlimiter: 110, collisions: true, promods: false, krashnzSlug: { slug: 'sim1', urlPath: '/ets2/sim1' } },
+    { id: 5, mapid: 5, game: 'ETS2', name: 'Simulation 2', shortname: 'EU SIM 2', online: true, players: 0, queue: 0, maxplayers: 3000, speedlimiter: 0, collisions: true, promods: false, krashnzSlug: { slug: 'sim2', urlPath: '/ets2/sim2' } },
+    { id: 7, mapid: 7, game: 'ETS2', name: 'Arcade', shortname: 'EU ARC', online: true, players: 0, queue: 0, maxplayers: 500, speedlimiter: 0, collisions: false, promods: false, krashnzSlug: { slug: 'arcade', urlPath: '/ets2/arcade' } },
+    { id: 50, mapid: 50, game: 'ETS2', name: 'ProMods', shortname: 'EU PM', online: true, players: 0, queue: 0, maxplayers: 2200, speedlimiter: 110, collisions: true, promods: true, krashnzSlug: { slug: 'promods', urlPath: '/promods/promods' } }
+  ],
+  activeServer: null,
+  selectedServerKey: 'sim1',
+  traffic: [],
+  gameTime: { hour: 12, minute: 0, formatted24h: '12:00', dayPhase: 'day' },
+  scopeMode: 'global',
+  locationSource: 'mytruck',
+  mapZoomMode: 'all',
+  vmsPage: 'auto',
+  themeMode: 'auto',
+  demoMode: false,
+  originCityId: 'frankfurt',
+  destCityId: 'prague',
+  customPin: null,
+  livePlayer: null,
+  nearbyTrucks: [],
+  telemetryTimer: null,
+  autoRefreshTimer: null,
+  kioskMode: false,
+  wakeLock: null,
+  trucks: [...DEFAULT_TRUCKS],
+  selectedTruckId: 't1',
+  fontMode: 'hybrid',
+  customFontLoaded: false,
+  glyphCache: {},
+  sources: { serversSource: '起動中', trafficSource: '待機中', diag: '' }
+};
+
+/* ===== 起動処理（絶対に例外で止めず 0.01秒で初回描画） ===== */
+window.addEventListener('DOMContentLoaded', () => {
+  try { APP_STATE.activeServer = APP_STATE.servers[0]; } catch (e) {}
+  try { APP_STATE.gameTime = computeEpochTimeClient(); } catch (e) {}
+  try { loadTrucksFromStorage(); } catch (e) {}
+  try { initCitySelects(); } catch (e) {}
+  try { initMapPinListener(); } catch (e) {}
+  try { initFontLoader(); } catch (e) {}
+  try { updateThemeDisplay(); } catch (e) {}
+
+  // ★ 最重要：API応答を待たず、まず地図・看板・IC表を画面に即描画する！
+  try { renderAllUI(); } catch (e) { console.error(e); }
+
+  refreshAllData();
+  APP_STATE.autoRefreshTimer = setInterval(() => refreshAllData(true), 45000);
+});
+
+function loadTrucksFromStorage() {
+  try {
+    const raw = localStorage.getItem('ets2_jp_mytrucks_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) APP_STATE.trucks = parsed;
+    }
+    const sel = localStorage.getItem('ets2_jp_selected_truck');
+    if (sel && APP_STATE.trucks.some(t => t.id === sel)) APP_STATE.selectedTruckId = sel;
+  } catch (e) {}
+  renderTruckSelect();
+}
+function saveTrucksToStorage() {
+  try {
+    localStorage.setItem('ets2_jp_mytrucks_v1', JSON.stringify(APP_STATE.trucks));
+    localStorage.setItem('ets2_jp_selected_truck', APP_STATE.selectedTruckId);
+  } catch (e) {}
+}
+function getActiveTruck() {
+  return APP_STATE.trucks.find(t => t.id === APP_STATE.selectedTruckId) || APP_STATE.trucks[0];
+}
+function renderTruckSelect() {
+  const sel = document.getElementById('selectMyTruck');
+  sel.innerHTML = APP_STATE.trucks.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)} [${escapeHtml(t.plate)}] (${t.cruiseKmh}km/h)</option>`).join('');
+  sel.value = APP_STATE.selectedTruckId;
+  const active = getActiveTruck();
+  document.getElementById('activeTruckPlateBadge').textContent = safeDisplayText(active.plate + ' / ' + active.name);
+}
+function onSelectMyTruck() {
+  APP_STATE.selectedTruckId = document.getElementById('selectMyTruck').value;
+  saveTrucksToStorage();
+  renderTruckSelect();
+  const trk = getActiveTruck();
+  if (trk.tmpId) {
+    document.getElementById('inputTmpQuery').value = trk.tmpId;
+    APP_STATE.locationSource = 'tmp';
+    refreshAllData();
+  } else renderAllUI();
+}
+function applyMyTruckMode() {
+  const trk = getActiveTruck();
+  if (trk.tmpId) {
+    document.getElementById('inputTmpQuery').value = trk.tmpId;
+    setLocationSource('tmp');
+    refreshAllData();
+  } else setScopeMode('player');
+}
+function toggleTruckEditor() {
+  const box = document.getElementById('truckEditorBox');
+  const open = box.style.display === 'none';
+  box.style.display = open ? 'block' : 'none';
+  if (open) {
+    const t = getActiveTruck();
+    document.getElementById('trkName').value = t.name;
+    document.getElementById('trkPlate').value = t.plate;
+    document.getElementById('trkCruise').value = t.cruiseKmh;
+    document.getElementById('trkTmpId').value = t.tmpId || '';
+  }
+}
+function saveNewTruck() {
+  const name = document.getElementById('trkName').value.trim() || 'My Truck';
+  const plate = document.getElementById('trkPlate').value.trim() || '欧州 100 あ 00-01';
+  const cruiseKmh = Math.max(40, Math.min(180, Number(document.getElementById('trkCruise').value || 90)));
+  const tmpId = document.getElementById('trkTmpId').value.trim();
+  const existing = APP_STATE.trucks.find(t => t.name === name && t.plate === plate);
+  if (existing) { existing.cruiseKmh = cruiseKmh; existing.tmpId = tmpId; APP_STATE.selectedTruckId = existing.id; }
+  else { const id = 't_' + Date.now(); APP_STATE.trucks.push({ id, name, plate, cruiseKmh, tmpId }); APP_STATE.selectedTruckId = id; }
+  saveTrucksToStorage(); renderTruckSelect();
+  document.getElementById('truckEditorBox').style.display = 'none';
+  renderAllUI();
+}
+function deleteCurrentTruck() {
+  if (APP_STATE.trucks.length <= 1) return;
+  APP_STATE.trucks = APP_STATE.trucks.filter(t => t.id !== APP_STATE.selectedTruckId);
+  APP_STATE.selectedTruckId = APP_STATE.trucks[0].id;
+  saveTrucksToStorage(); renderTruckSelect();
+  document.getElementById('truckEditorBox').style.display = 'none';
+  renderAllUI();
+}
+function initCitySelects() {
+  const selOri = document.getElementById('selectOriginCity');
+  const selDst = document.getElementById('selectDestCity');
+  const sorted = [...ETS2_CITIES].sort((a, b) => a.ja.localeCompare(b.ja, 'ja'));
+  selOri.innerHTML = sorted.map(c => `<option value="${c.id}">[${c.route}] ${c.ja} (${asciiCity(c.en)})</option>`).join('');
+  selDst.innerHTML = `<option value="">目的地なし</option>` + sorted.map(c => `<option value="${c.id}">[${c.route}] ${c.ja} (${asciiCity(c.en)})</option>`).join('');
+  selOri.value = APP_STATE.originCityId; selDst.value = APP_STATE.destCityId;
+}
+
+/* フォント読込＆実測グリフチェック */
+function initFontLoader() {
+  const dropZone = document.getElementById('fontDropZone');
+  const fileInput = document.getElementById('fontFileInput');
+  fileInput.addEventListener('change', (e) => { if (e.target.files && e.target.files[0]) handleFontFile(e.target.files[0]); });
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFontFile(e.dataTransfer.files[0]); });
+  loadFontFromDB().then(ok => { if (!ok) checkSystemHighwayFont(); }).catch(() => checkSystemHighwayFont());
+}
+function checkSystemHighwayFont() {
+  const pill = document.getElementById('fontStatusPill');
+  let found = false;
+  try {
+    if (document.fonts && document.fonts.check) {
+      found = ['GD-高速道路ゴシックJA-OTF', 'GD-HighwayGothicJA-OTF', 'GD-高速道路ゴシックJA', 'GD-HighwayGothicJA'].some(n => document.fonts.check('16px "' + n + '"'));
+    }
+  } catch (e) {}
+  if (found) { APP_STATE.customFontLoaded = true; pill.textContent = '導入済'; pill.classList.add('ok'); }
+  else { pill.textContent = '標準補完'; pill.classList.remove('ok'); }
+}
+function handleFontFile(file) {
+  const reader = new FileReader();
+  reader.onload = async (ev) => {
+    try { await applyFontBuffer(ev.target.result, file.name); saveFontToDB(ev.target.result, file.name); }
+    catch (err) { alert('フォント読込エラー: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+async function applyFontBuffer(buffer, name) {
+  const face = new FontFace('GD-HighwayGothicJA-Custom', buffer);
+  const loaded = await face.load();
+  document.fonts.add(loaded);
+  APP_STATE.customFontLoaded = true; APP_STATE.glyphCache = {};
+  const pill = document.getElementById('fontStatusPill');
+  pill.textContent = '適用済'; pill.classList.add('ok'); pill.title = name;
+  renderAllUI();
+}
+function onFontModeChange() {
+  APP_STATE.fontMode = document.getElementById('selectFontFallbackMode').value;
+  document.body.classList.toggle('font-mode-pure', APP_STATE.fontMode === 'pure');
+  renderAllUI();
+}
+function asciiCity(str) {
+  return String(str || '').replace(/ø/g, 'o').replace(/Ø/g, 'O').replace(/ł/g, 'l').replace(/Ł/g, 'L').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+let _glyphCtx = null, _notdefSig = null;
+function hasGlyphInCustomFont(ch) {
+  if (!APP_STATE.customFontLoaded) return true;
+  if (/^[a-zA-Z0-9\s.,:;!?+\-*/()\[\]_'"#%&|]$/.test(ch)) return true;
+  if (APP_STATE.glyphCache[ch] !== undefined) return APP_STATE.glyphCache[ch];
+  try {
+    if (!_glyphCtx) {
+      const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24;
+      _glyphCtx = cv.getContext('2d', { willReadFrequently: true });
+      _glyphCtx.font = '18px "GD-HighwayGothicJA-Custom"'; _glyphCtx.fillStyle = '#fff';
+      _glyphCtx.fillText('\uFFFF', 2, 19);
+      _notdefSig = _glyphCtx.getImageData(0, 0, 24, 24).data;
+    }
+    _glyphCtx.clearRect(0, 0, 24, 24);
+    _glyphCtx.font = '18px "GD-HighwayGothicJA-Custom"';
+    _glyphCtx.fillText(ch, 2, 19);
+    const data = _glyphCtx.getImageData(0, 0, 24, 24).data;
+    let same = true;
+    for (let i = 3; i < data.length; i += 4) { if (Math.abs(data[i] - _notdefSig[i]) > 15) { same = false; break; } }
+    APP_STATE.glyphCache[ch] = !same;
+    return !same;
+  } catch (e) { return true; }
+}
+function safeDisplayText(str) {
+  let s = asciiCity(String(str || '')).replace(/〜/g, '-').replace(/➡|▶/g, '>').replace(/⬆/g, '^').replace(/・/g, ' ');
+  if (APP_STATE.fontMode !== 'pure') return s;
+  let out = '';
+  for (const ch of s) { if (hasGlyphInCustomFont(ch)) out += ch; }
+  return out;
+}
+function openFontDB() {
+  return new Promise((resolve, reject) => {
+    try {
+      const req = indexedDB.open('Ets2HighwayFontDB', 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('fonts');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    } catch (e) { reject(e); }
+  });
+}
+async function saveFontToDB(buffer, name) { try { (await openFontDB()).transaction('fonts', 'readwrite').objectStore('fonts').put({ buffer, name }, 'customHighwayFont'); } catch (e) {} }
+async function loadFontFromDB() {
+  try {
+    const db = await openFontDB();
+    return await new Promise(resolve => {
+      const req = db.transaction('fonts', 'readonly').objectStore('fonts').get('customHighwayFont');
+      req.onsuccess = async () => {
+        if (req.result && req.result.buffer) { await applyFontBuffer(req.result.buffer, req.result.name || 'Saved'); resolve(true); }
+        else resolve(false);
+      };
+      req.onerror = () => resolve(false);
+    });
+  } catch (e) { return false; }
+}
+
+/* ===== 通信部（Node.js /api/dashboard -> GAS -> 並列CORSリレー の順で高速解決） ===== */
+function refreshAllData(isAuto) {
+  const btn = document.getElementById('btnRefreshNow');
+  if (!isAuto) btn.textContent = '受信中...';
+
+  if (APP_STATE.demoMode) {
+    handleDashboardPayload(buildOfflineFallbackData(APP_STATE.selectedServerKey));
+    btn.textContent = '更新';
+    return;
+  }
+
+  // 1) Google Apps Script 環境
+  if (typeof google !== 'undefined' && google.script && google.script.run) {
+    const centerCoord = getActiveCenterCoord();
+    const payload = {
+      serverKey: APP_STATE.selectedServerKey,
+      playerQuery: (APP_STATE.locationSource === 'tmp') ? document.getElementById('inputTmpQuery').value.trim() : '',
+      followPlayerServer: document.getElementById('chkFollowServer') ? document.getElementById('chkFollowServer').checked : false,
+      centerX: centerCoord ? centerCoord.x : null,
+      centerZ: centerCoord ? centerCoord.z : null,
+      radius: 8500
+    };
+    google.script.run
+      .withSuccessHandler(res => { btn.textContent = '更新'; if (res && res.ok) handleDashboardPayload(res); })
+      .withFailureHandler(err => {
+        document.getElementById('apiDiagnosticText').textContent = 'GASエラー: ' + (err.message || err);
+        fetchLiveViaBrowserProxies().finally(() => { btn.textContent = '更新'; });
+      })
+      .getDashboardData(payload);
+    return;
+  }
+
+  // 2) Render / Node.js サーバー環境 (/api/dashboard) または ブラウザCORSリレー
+  fetchNodeBackendOrFallback().finally(() => { btn.textContent = '更新'; });
+}
+
+async function fetchNodeBackendOrFallback() {
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    try {
+      const center = getActiveCenterCoord();
+      const qs = new URLSearchParams({
+        serverKey: APP_STATE.selectedServerKey,
+        playerQuery: (APP_STATE.locationSource === 'tmp') ? document.getElementById('inputTmpQuery').value.trim() : '',
+        followPlayerServer: (document.getElementById('chkFollowServer') && document.getElementById('chkFollowServer').checked) ? '1' : '0'
+      });
+      if (center) { qs.set('centerX', Math.round(center.x)); qs.set('centerZ', Math.round(center.z)); }
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 6500);
+      const res = await fetch('/api/dashboard?' + qs.toString(), { signal: ctrl.signal });
+      clearTimeout(t);
+      if (res.ok) {
+        const json = await res.json();
+        if (json && json.ok) { handleDashboardPayload(json); return; }
+      }
+    } catch (e) {}
+  }
+  await fetchLiveViaBrowserProxies();
+}
+
+// 並列先着式プロキシ取得（遅い90秒待ちを3秒に短縮！）
+async function fetchViaFastRaceProxy(targetUrl) {
+  const urls = [
+    targetUrl,
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl),
+    'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(targetUrl),
+    'https://corsproxy.io/?url=' + encodeURIComponent(targetUrl)
+  ];
+  const tasks = urls.map(u => new Promise((resolve, reject) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { ctrl.abort(); reject(); }, 3500);
+    fetch(u, { signal: ctrl.signal })
+      .then(r => r.ok ? r.text() : Promise.reject())
+      .then(txt => { clearTimeout(timer); (txt && txt.length > 20) ? resolve(txt) : reject(); })
+      .catch(() => { clearTimeout(timer); reject(); });
+  }));
+  try {
+    return await new Promise((resolve) => {
+      let pending = tasks.length;
+      tasks.forEach(p => p.then(resolve).catch(() => { if (--pending === 0) resolve(null); }));
+    });
+  } catch (e) { return null; }
+}
+
+async function fetchLiveViaBrowserProxies() {
+  const [srvTxt, timeTxt] = await Promise.all([
+    fetchViaFastRaceProxy('https://api.truckersmp.com/v2/servers'),
+    fetchViaFastRaceProxy('https://api.truckersmp.com/v2/game_time')
+  ]);
+
+  let servers = [];
+  if (srvTxt) {
+    try {
+      const j = JSON.parse(srvTxt);
+      const arr = Array.isArray(j.response) ? j.response : [];
+      servers = arr.map(s => ({
+        id: Number(s.id || 0), mapid: Number(s.mapid || s.id || 0), game: String(s.game || 'ETS2').toUpperCase(),
+        name: String(s.name || ''), shortname: String(s.shortname || s.name || ''), online: s.online !== false,
+        players: Number(s.players || 0), queue: Number(s.queue || 0), maxplayers: Number(s.maxplayers || 2000),
+        speedlimiter: Number(s.speedlimiter || 0), collisions: s.collisions !== false, promods: Boolean(s.promods),
+        krashnzSlug: inferClientSlug(s)
+      }));
+    } catch (e) {}
+  }
+
+  let gameTime = computeEpochTimeClient();
+  if (timeTxt) {
+    try { const jt = JSON.parse(timeTxt); if (jt && jt.game_time) gameTime = formatMinsClient(Number(jt.game_time)); } catch (e) {}
+  }
+
+  if (servers.length === 0) {
+    document.getElementById('apiDiagnosticText').textContent = '外部API応答なし（オフラインまたはCORSプロキシ制限中。Render Web Service構成推奨）';
+    renderAllUI();
+    return;
+  }
+
+  const k = String(APP_STATE.selectedServerKey || 'sim1').toLowerCase().replace(/\s+/g, '');
+  const activeServer = servers.find(s => String(s.id) === k || (s.krashnzSlug && s.krashnzSlug.slug === k)) || servers.find(s => s.game === 'ETS2' && s.online) || servers[0];
+  const slugPath = activeServer.krashnzSlug ? activeServer.krashnzSlug.urlPath : '/ets2/sim1';
+
+  const krHtml = await fetchViaFastRaceProxy('https://traffic.krashnz.com' + slugPath);
+  let traffic = krHtml ? parseKrashnzClient(krHtml) : [];
+  let trfSrc = traffic.length ? 'Krashnz Live' : '実サーバー人数連動推計';
+
+  if (traffic.length === 0) {
+    traffic = buildEstimatedTrafficClient(activeServer);
+  }
+  traffic.sort((a, b) => b.players - a.players);
+
+  handleDashboardPayload({
+    ok: true, servers, activeServer, gameTime, traffic, player: null, nearbyTrucks: [],
+    sources: { serversSource: 'TruckersMP API (Browser)', trafficSource: trfSrc, trackerStatus: 'CLIENT', diag: 'SRV:' + servers.length }
+  });
+}
+
+function inferClientSlug(s) {
+  const n = String(s.name || '').toLowerCase(), g = String(s.game || 'ets2').toLowerCase();
+  if (s.promods || n.includes('promods')) return { slug: n.includes('arcade') ? 'arcade' : 'promods', urlPath: n.includes('arcade') ? '/promods/arcade' : '/promods/promods' };
+  if (g === 'ats') return { slug: 'ussim', urlPath: '/ats/ussim' };
+  if (n.includes('simulation 1')) return { slug: 'sim1', urlPath: '/ets2/sim1' };
+  if (n.includes('simulation 2')) return { slug: 'sim2', urlPath: '/ets2/sim2' };
+  if (n.includes('us')) return { slug: 'ussim', urlPath: '/ets2/ussim' };
+  if (n.includes('sgp') || n.includes('asia')) return { slug: 'sgpsim', urlPath: '/ets2/sgpsim' };
+  if (n.includes('arcade')) return { slug: 'arcade', urlPath: '/ets2/arcade' };
+  return { slug: 'sim1', urlPath: '/ets2/sim1' };
+}
+function parseKrashnzClient(html) {
+  const flat = String(html || '').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<\/(div|p|li|tr|h1-6)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
+  const list = [], seen = {};
+  const rx = /([A-Za-zÀ-ÿ0-9'’.\-\s]{2,36}?)\s*\((City|Road|Port)\)\s*[-–]\s*(Congested|Heavy|Moderate|Low|Fluid|Empty)\s*\((\d+)\)/gi;
+  let m;
+  while ((m = rx.exec(flat)) !== null) {
+    const name = m[1].replace(/^\d+\.\s*/, '').trim(), type = m[2], sev = m[3], players = Number(m[4]);
+    if (!seen[name + '|' + type]) { seen[name + '|' + type] = true; list.push({ name, type, country: '', players, severity: sev }); }
+  }
+  return list;
+}
+function buildEstimatedTrafficClient(server) {
+  const total = Number(server ? server.players : 1000);
+  const ratio = server && server.promods ? Math.max(0.15, total / 800) : Math.max(0.05, total / 2400);
+  const base = [
+    { name: 'Frankfurt - Prague', type: 'Road', w: 220 }, { name: 'Duisburg', type: 'City', w: 125 },
+    { name: 'Frankfurt am Main', type: 'City', w: 96 }, { name: 'Calais', type: 'City', w: 84 },
+    { name: 'Alpine Route', type: 'Road', w: 68 }, { name: 'Praha', type: 'City', w: 64 },
+    { name: 'Köln', type: 'City', w: 46 }, { name: 'Nürnberg', type: 'City', w: 41 },
+    { name: 'Hannover', type: 'City', w: 22 }, { name: 'Berlin', type: 'City', w: 20 }
+  ];
+  return base.map(b => {
+    const p = total === 0 ? 0 : Math.max(1, Math.round(b.w * ratio));
+    return { name: b.name, type: b.type, country: '', players: p, severity: p >= 80 ? 'Congested' : (p >= 40 ? 'Heavy' : 'Moderate') };
+  });
+}
+function formatMinsClient(mins) {
+  const mDay = ((Math.floor(mins) % 1440) + 1440) % 1440;
+  const hh = Math.floor(mDay / 60), mm = mDay % 60;
+  return { hour: hh, minute: mm, formatted24h: ('0' + hh).slice(-2) + ':' + ('0' + mm).slice(-2), dayPhase: (hh >= 7 && hh < 18) ? 'day' : 'night' };
+}
+function computeEpochTimeClient() {
+  const epochMs = Date.UTC(2015, 9, 25, 14, 48, 32);
+  return formatMinsClient(Math.floor(Math.max(0, (Date.now() - epochMs) / 1000) / 10));
+}
+
+function handleDashboardPayload(res) {
+  if (Array.isArray(res.servers) && res.servers.length > 0) APP_STATE.servers = res.servers;
+  APP_STATE.activeServer = res.activeServer || APP_STATE.servers[0];
+  if (APP_STATE.activeServer) {
+    APP_STATE.selectedServerKey = APP_STATE.activeServer.krashnzSlug ? APP_STATE.activeServer.krashnzSlug.slug : String(APP_STATE.activeServer.id);
+  }
+  APP_STATE.traffic = res.traffic || [];
+  if (res.gameTime) APP_STATE.gameTime = res.gameTime;
+  APP_STATE.nearbyTrucks = res.nearbyTrucks || [];
+  APP_STATE.sources = res.sources || {};
+
+  if (APP_STATE.locationSource === 'tmp' && res.player) {
+    const st = document.getElementById('tmpTrackStatus');
+    if (res.player.found && res.player.online) {
+      APP_STATE.livePlayer = { name: res.player.name, x: res.player.x, z: res.player.z, heading: res.player.heading || 0 };
+      APP_STATE.customPin = null;
+      const nearest = findNearestCity(res.player.x, res.player.z);
+      if (nearest) APP_STATE.originCityId = nearest.city.id;
+      st.textContent = `追跡中: ${res.player.name} (${Math.round(res.player.x)}, ${Math.round(res.player.z)}) 最寄:${nearest ? nearest.city.ja : '-'}`;
+      APP_STATE.scopeMode = 'player';
+      updateScopeButtons();
+    } else if (res.player.found) st.textContent = `${res.player.name} はオフライン`;
+    else st.textContent = `未検出: ${res.player.query}`;
+  }
+
+  document.getElementById('lastUpdateText').textContent = new Date().toLocaleTimeString('ja-JP');
+  document.getElementById('apiDiagnosticText').textContent =
+    `接続: ${APP_STATE.sources.serversSource || '-'} / 交通: ${APP_STATE.sources.trafficSource || '-'} (${APP_STATE.traffic.length}件)`;
+  document.getElementById('apiDetailDiagText').textContent = APP_STATE.sources.diag || '';
+
+  updateThemeDisplay();
+  renderAllUI();
+}
+
+/* ===== 都市・渋滞・ダイクストラ ===== */
+function normalizeText(s) { return asciiCity(s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function matchTrafficToCity(locName) {
+  const norm = normalizeText(locName);
+  for (let i = 0; i < ETS2_CITIES.length; i++) {
+    const c = ETS2_CITIES[i];
+    if (normalizeText(c.en) === norm) return c;
+    if (c.aliases && c.aliases.some(a => normalizeText(a) === norm)) return c;
+  }
+  return null;
+}
+function getTrafficStatsMap() {
+  const cityCounts = {}, roadItems = [];
+  APP_STATE.traffic.forEach(item => {
+    if (item.type === 'Road') roadItems.push(item);
+    const matched = matchTrafficToCity(item.name);
+    if (matched) cityCounts[matched.id] = Math.max(cityCounts[matched.id] || 0, item.players);
+    if (item.name.includes(' - ')) {
+      const pts = item.name.split(' - ');
+      const cA = matchTrafficToCity(pts[0]), cB = matchTrafficToCity(pts[1]);
+      if (cA && cB) roadItems.push({ ...item, cityA: cA.id, cityB: cB.id });
+    }
+  });
+  return { cityCounts, roadItems };
+}
+function evaluateEdgeTraffic(idA, idB, stats) {
+  let maxCount = Math.max(stats.cityCounts[idA] || 0, stats.cityCounts[idB] || 0) * 0.65;
+  stats.roadItems.forEach(r => {
+    const rn = normalizeText(r.name);
+    if ((rn.includes('frankfurt') && rn.includes('prague')) &&
+        ((idA === 'frankfurt' && idB === 'nurnberg') || (idA === 'nurnberg' && idB === 'prague') ||
+         (idB === 'frankfurt' && idA === 'nurnberg') || (idB === 'nurnberg' && idA === 'prague') ||
+         (idA === 'frankfurt' && idB === 'prague') || (idB === 'frankfurt' && idA === 'prague'))) maxCount = Math.max(maxCount, r.players);
+    if ((rn.includes('calais') && rn.includes('duisburg')) && (['calais','lille','brussel','liege','duisburg'].includes(idA) && ['calais','lille','brussel','liege','duisburg'].includes(idB))) maxCount = Math.max(maxCount, r.players);
+    if ((rn.includes('alpine') || rn.includes('alpen')) && (['zurich','innsbruck','salzburg','verona','milano'].includes(idA) && ['zurich','innsbruck','salzburg','verona','milano'].includes(idB))) maxCount = Math.max(maxCount, r.players);
+    if (r.cityA && r.cityB && ((r.cityA === idA && r.cityB === idB) || (r.cityA === idB && r.cityB === idA))) maxCount = Math.max(maxCount, r.players);
+  });
+  if (['calais','lille','brussel','liege','duisburg'].includes(idA) && ['calais','lille','brussel','liege','duisburg'].includes(idB)) {
+    maxCount = Math.max(maxCount, Math.round(((stats.cityCounts['calais'] || 0) + (stats.cityCounts['duisburg'] || 0)) * 0.55));
+  }
+  return Math.round(maxCount);
+}
+function getSeverityStyle(players) {
+  if (players >= 60) return { label: '渋滞', hex: '#ff4238', cls: 'led-red' };
+  if (players >= 20) return { label: '混雑', hex: '#ffaa18', cls: 'led-amber' };
+  if (players >= 1)  return { label: '順調', hex: '#32ff7a', cls: 'led-green' };
+  return { label: '空', hex: '#147d43', cls: 'led-green' };
+}
+function coordDistKm(x1, z1, x2, z2) { return Math.round(Math.hypot(x2 - x1, z2 - z1) * 0.0215); }
+function findNearestCity(x, z) {
+  if (x === null || z === null || isNaN(x) || isNaN(z)) return null;
+  let best = null, minDist = Infinity;
+  ETS2_CITIES.forEach(c => { const d = Math.hypot(c.x - x, c.z - z); if (d < minDist) { minDist = d; best = c; } });
+  return best ? { city: best, distKm: Math.round(minDist * 0.0215) } : null;
+}
+function findHighwayRoute(startId, endId, avoidCongestion, stats) {
+  if (!startId || !endId || startId === endId || !CITY_MAP[startId] || !CITY_MAP[endId]) return null;
+  const cruise = getActiveTruck().cruiseKmh || 90;
+  const adj = {};
+  ETS2_CITIES.forEach(c => adj[c.id] = []);
+  ETS2_HIGHWAYS.forEach(([a, b, rCode]) => {
+    if (!CITY_MAP[a] || !CITY_MAP[b]) return;
+    const dist = coordDistKm(CITY_MAP[a].x, CITY_MAP[a].z, CITY_MAP[b].x, CITY_MAP[b].z);
+    const traf = evaluateEdgeTraffic(a, b, stats);
+    const weight = avoidCongestion ? dist * (1 + (traf / 25)) : dist;
+    adj[a].push({ to: b, dist, weight, traf, route: rCode });
+    adj[b].push({ to: a, dist, weight, traf, route: rCode });
+  });
+  const distMap = {}, prev = {}, unvisited = new Set(ETS2_CITIES.map(c => c.id));
+  ETS2_CITIES.forEach(c => distMap[c.id] = Infinity);
+  distMap[startId] = 0;
+  while (unvisited.size > 0) {
+    let u = null, best = Infinity;
+    unvisited.forEach(id => { if (distMap[id] < best) { best = distMap[id]; u = id; } });
+    if (!u || u === endId || best === Infinity) break;
+    unvisited.delete(u);
+    adj[u].forEach(e => {
+      if (!unvisited.has(e.to)) return;
+      const alt = distMap[u] + e.weight;
+      if (alt < distMap[e.to]) { distMap[e.to] = alt; prev[e.to] = { from: u, edge: e }; }
+    });
+  }
+  if (!prev[endId]) return null;
+  const nodes = [], edges = [];
+  let curr = endId, totalKm = 0, totalMinutes = 0, worstTraffic = 0, worstLocName = '';
+  while (curr) {
+    nodes.unshift(curr);
+    const step = prev[curr];
+    if (!step) break;
+    edges.unshift({ from: step.from, to: curr, ...step.edge });
+    totalKm += step.edge.dist;
+    const effSpeed = step.edge.traf >= 60 ? Math.min(38, cruise) : (step.edge.traf >= 20 ? Math.min(62, cruise) : cruise);
+    totalMinutes += Math.round((step.edge.dist / effSpeed) * 60);
+    if (step.edge.traf > worstTraffic) { worstTraffic = step.edge.traf; worstLocName = CITY_MAP[step.from].ja + '-' + CITY_MAP[curr].ja; }
+    curr = step.from;
+  }
+  return { nodes, edges, totalKm, totalMinutes, worstTraffic, worstLocName };
+}
+function getActiveCenterCoord() {
+  if (APP_STATE.customPin) return { x: APP_STATE.customPin.x, z: APP_STATE.customPin.z, heading: 0 };
+  if (APP_STATE.livePlayer && (APP_STATE.locationSource === 'tmp' || APP_STATE.locationSource === 'telemetry')) {
+    return { x: APP_STATE.livePlayer.x, z: APP_STATE.livePlayer.z, heading: APP_STATE.livePlayer.heading || 0 };
+  }
+  const c = CITY_MAP[APP_STATE.originCityId];
+  return c ? { x: c.x, z: c.z, heading: 0 } : null;
+}
+
+/* ===== 描画関数群 ===== */
+function renderAllUI() {
+  const stats = getTrafficStatsMap();
+  const rDirect = (APP_STATE.scopeMode === 'player' && APP_STATE.destCityId) ? findHighwayRoute(APP_STATE.originCityId, APP_STATE.destCityId, false, stats) : null;
+  const rSmart = (APP_STATE.scopeMode === 'player' && APP_STATE.destCityId) ? findHighwayRoute(APP_STATE.originCityId, APP_STATE.destCityId, true, stats) : null;
+  renderGantry(stats, rDirect);
+  renderVms(stats, rDirect, rSmart);
+  renderMapSvg(stats, rDirect, rSmart);
+  renderRadio(stats, rDirect, rSmart);
+  renderIcBoard(stats, rDirect);
+  renderGates();
+  renderTrafficList();
+}
+
+function renderGantry(stats, rDirect) {
+  const srv = APP_STATE.activeServer;
+  if (srv) {
+    const b = document.getElementById('gantryRouteBadge');
+    b.textContent = safeDisplayText(srv.promods ? 'PM1' : (srv.shortname || 'E1').slice(0, 6));
+    b.className = 'route-tag ' + (srv.promods ? 'pm' : '');
+    document.getElementById('gantryServerName').textContent = safeDisplayText(srv.game + ' ' + srv.name);
+    document.getElementById('gantryServerSub').textContent = safeDisplayText(
+      (srv.collisions ? '衝突判定あり' : '非衝突') + ' / ' + (srv.speedlimiter > 0 ? srv.speedlimiter + 'km/h規制' : '無制限') + (srv.queue > 0 ? ' / 待' + srv.queue : '')
+    );
+    document.getElementById('totalPlayersDisplay').textContent = safeDisplayText(`${srv.players.toLocaleString()} / ${srv.maxplayers.toLocaleString()} 台`);
+  }
+  document.getElementById('gameClockDisplay').textContent = safeDisplayText(`時刻 ${APP_STATE.gameTime.formatted24h}`);
+  const dirBox = document.getElementById('gantryDirectionContent');
+  const sub = document.getElementById('gantrySubBanner');
+  const trk = getActiveTruck();
+
+  if (APP_STATE.scopeMode === 'global') {
+    const t1 = APP_STATE.traffic[0];
+    dirBox.innerHTML = `<span class="route-tag">EUR</span><div><div class="dir-ja">${safeDisplayText('欧州高速道路 本線全線')}</div><div class="dir-en">ALL EUROPEAN MOTORWAY NETWORK</div></div>`;
+    sub.textContent = safeDisplayText(t1 ? `最大混雑: ${t1.name} (${t1.players}台) / ${APP_STATE.sources.trafficSource || ''}` : '全線監視中');
+  } else {
+    const ori = CITY_MAP[APP_STATE.originCityId] || ETS2_CITIES[0];
+    const dst = CITY_MAP[APP_STATE.destCityId];
+    if (dst && rDirect) {
+      dirBox.innerHTML = `<span class="route-tag ic-box">${ori.ic}</span><div><div class="dir-ja">${safeDisplayText(ori.ja)}</div><div class="dir-en">${safeDisplayText(asciiCity(ori.en).toUpperCase())}</div></div><span style="font-size:22px; font-weight:700;">&gt;</span><span class="route-tag">${dst.route}</span><div><div class="dir-ja">${safeDisplayText(dst.ja + ' 方面')}</div><div class="dir-en">${safeDisplayText(asciiCity(dst.en).toUpperCase() + ' ' + rDirect.totalKm + 'km')}</div></div>`;
+      sub.textContent = safeDisplayText(`[${trk.plate}] 巡航${trk.cruiseKmh}km/h 所要約${rDirect.totalMinutes}分 / 最大混雑:${rDirect.worstLocName} ${rDirect.worstTraffic}台`);
+    } else {
+      dirBox.innerHTML = `<span class="route-tag ic-box">${ori.ic}</span><div><div class="dir-ja">${safeDisplayText(ori.ja + ' 周辺')}</div><div class="dir-en">${safeDisplayText(asciiCity(ori.en).toUpperCase())}</div></div>`;
+      sub.textContent = safeDisplayText(`[${trk.plate}] 現在地付近 ${stats.cityCounts[ori.id] || 0}台 / 周囲レーダー ${APP_STATE.nearbyTrucks.length}台`);
+    }
+  }
+}
+
+function renderVms(stats, rDirect, rSmart) {
+  const tag = document.getElementById('vmsBoardModeTag');
+  tag.textContent = APP_STATE.scopeMode === 'global' ? '[広域]' : '[自車/経路]';
+  tag.style.color = APP_STATE.scopeMode === 'global' ? 'var(--led-green)' : 'var(--led-amber)';
+  const l1 = document.getElementById('vmsLine1'), l2 = document.getElementById('vmsLine2'), l3 = document.getElementById('vmsLine3');
+  const s1 = document.getElementById('vmsSubLine1'), s2 = document.getElementById('vmsSubLine2');
+  const setL = (el, cls, txt) => { el.className = 'led-row ' + cls; el.textContent = safeDisplayText(txt); };
+  const setS = (el, cls, txt) => { el.className = 'led-row sm ' + cls; el.textContent = safeDisplayText(txt); };
+  const sorted = [...APP_STATE.traffic].sort((a, b) => b.players - a.players);
+  const t1 = sorted[0] || { name: '接続待機中', players: 0 }, t2 = sorted[1] || { name: '-', players: 0 }, t3 = sorted[2] || { name: '-', players: 0 };
+
+  if (APP_STATE.vmsPage === 'worst') {
+    setL(l1, 'led-amber', '渋滞順位 (現在サーバー)');
+    setL(l2, getSeverityStyle(t1.players).cls, `1位 ${t1.name} ${t1.players}台`);
+    setL(l3, getSeverityStyle(t2.players).cls, `2位 ${t2.name} ${t2.players}台`);
+    setS(s1, 'led-amber', `3位 ${t3.name} (${t3.players}台)`);
+    setS(s2, 'led-white', sorted[3] ? `4位 ${sorted[3].name} (${sorted[3].players}台)` : '他順調');
+    return;
+  }
+  if (APP_STATE.vmsPage === 'detour') {
+    if (rDirect && rSmart && rSmart.nodes.join(',') !== rDirect.nodes.join(',')) {
+      setL(l1, 'led-amber', '渋滞回避 迂回経路');
+      setL(l2, 'led-green', `推奨 ${rSmart.nodes.slice(1, -1).map(id => CITY_MAP[id].ja).join(' ')}`);
+      setL(l3, 'led-white', `${rSmart.totalKm}km 約${rSmart.totalMinutes}分`);
+      setS(s1, 'led-red', `直行最大: ${rDirect.worstLocName} (${rDirect.worstTraffic}台)`);
+      setS(s2, 'led-green', `迂回最大: ${rSmart.worstLocName} (${rSmart.worstTraffic}台)`);
+    } else {
+      setL(l1, 'led-green', '迂回案内'); setL(l2, 'led-white', '現在ルートが最短かつ良好');
+      setL(l3, 'led-amber', 'F-P線混雑時はE3ドレスデン経由');
+      setS(s1, 'led-white', 'C-D線混雑時はE6フランス内陸線'); setS(s2, 'led-green', '高速各線 迂回設定可能');
+    }
+    return;
+  }
+  if (APP_STATE.vmsPage === 'rules') {
+    const srv = APP_STATE.activeServer || { speedlimiter: 110, collisions: true };
+    setL(l1, 'led-white', srv.speedlimiter > 0 ? `速度規制 ${srv.speedlimiter}km/h` : '速度規制 解除');
+    setL(l2, srv.collisions ? 'led-amber' : 'led-green', srv.collisions ? '追突注意 車間距離確保' : '非衝突区間');
+    setL(l3, 'led-green', `ゲーム時刻 ${APP_STATE.gameTime.formatted24h}`);
+    setS(s1, 'led-amber', '無灯火禁止 渋滞末尾ハザード点灯'); setS(s2, 'led-white', '安全速度で走行してください');
+    return;
+  }
+
+  if (APP_STATE.scopeMode === 'global') {
+    const sv1 = getSeverityStyle(t1.players);
+    setL(l1, 'led-green', `${APP_STATE.activeServer ? APP_STATE.activeServer.shortname : 'SIM1'} 本線情報`);
+    setL(l2, sv1.cls + (t1.players >= 80 ? ' led-blink' : ''), `${sv1.label} ${t1.name} ${t1.players}台`);
+    setL(l3, getSeverityStyle(t2.players).cls, `${getSeverityStyle(t2.players).label} ${t2.name} ${t2.players}台`);
+    setS(s1, 'led-amber', `第3混雑: ${t3.name} (${t3.players}台)`);
+    setS(s2, 'led-white', `${APP_STATE.sources.trafficSource || '全線監視中'}`);
+  } else {
+    const ori = CITY_MAP[APP_STATE.originCityId] || ETS2_CITIES[0];
+    if (rDirect) {
+      const svR = getSeverityStyle(rDirect.worstTraffic);
+      setL(l1, 'led-white', `${ori.ja} > ${CITY_MAP[APP_STATE.destCityId].ja}`);
+      setL(l2, svR.cls + (rDirect.worstTraffic >= 60 ? ' led-blink' : ''), rDirect.worstTraffic >= 20 ? `先渋滞 ${rDirect.worstLocName} ${rDirect.worstTraffic}台` : `全区間 順調 (${rDirect.totalKm}km)`);
+      if (rSmart && rSmart.nodes.join(',') !== rDirect.nodes.join(',') && rSmart.worstTraffic < rDirect.worstTraffic) {
+        setL(l3, 'led-green', `迂回 ${rSmart.nodes.slice(1, -1).map(id => CITY_MAP[id].ja).slice(0, 2).join(' ')} 約${rSmart.totalMinutes}分`);
+      } else setL(l3, 'led-green', `所要約${rDirect.totalMinutes}分 (${rDirect.totalKm}km)`);
+      setS(s1, 'led-amber', `現在地周辺 ${stats.cityCounts[ori.id] || 0}台 / レーダー ${APP_STATE.nearbyTrucks.length}台`);
+      setS(s2, 'led-white', `経路: ${rDirect.nodes.map(id => CITY_MAP[id].ja).join(' > ')}`);
+    } else {
+      const near = findNearbyAlerts(ori.x, ori.z, 550)[0];
+      setL(l1, 'led-white', `現在地 ${ori.ja} 付近`);
+      if (near && near.players >= 15) setL(l2, getSeverityStyle(near.players).cls, `先${near.distKm}km ${near.name} ${near.players}台`);
+      else setL(l2, 'led-green', '周辺道路 渋滞なし 順調');
+      setL(l3, 'led-amber', `周辺 ${stats.cityCounts[ori.id] || 0}台 / 全線最多 ${t1.name} ${t1.players}台`);
+      setS(s1, 'led-white', '目的地を指定すると所要時間・迂回を表示');
+      setS(s2, 'led-green', `マイトラック: ${getActiveTruck().name} (${getActiveTruck().cruiseKmh}km/h)`);
+    }
+  }
+}
+
+function findNearbyAlerts(cx, cz, maxKm) {
+  const list = [];
+  APP_STATE.traffic.forEach(item => {
+    const m = matchTrafficToCity(item.name);
+    if (m) { const d = coordDistKm(cx, cz, m.x, m.z); if (d <= maxKm) list.push({ ...item, distKm: d }); }
+    else if (item.name.includes(' - ')) {
+      const pts = item.name.split(' - '), cA = matchTrafficToCity(pts[0]), cB = matchTrafficToCity(pts[1]);
+      if (cA && cB) { const d = coordDistKm(cx, cz, (cA.x + cB.x) / 2, (cA.z + cB.z) / 2); if (d <= maxKm + 200) list.push({ ...item, distKm: d }); }
+    }
+  });
+  return list.sort((a, b) => b.players - a.players);
+}
+
+function mapCoordToSvg(x, z) { return { x: 45 + ((x + 53000) / 93000) * 910, y: 35 + ((z + 66000) / 100000) * 570 }; }
+function svgPointToGameCoord(clientX, clientY) {
+  const svg = document.getElementById('graphicMapSvg');
+  const pt = svg.createSVGPoint(); pt.x = clientX; pt.y = clientY;
+  const ctm = svg.getScreenCTM(); if (!ctm) return null;
+  const loc = pt.matrixTransform(ctm.inverse());
+  return { x: ((loc.x - 45) / 910) * 93000 - 53000, z: ((loc.y - 35) / 570) * 100000 - 66000 };
+}
+function initMapPinListener() {
+  const svg = document.getElementById('graphicMapSvg');
+  svg.addEventListener('click', (e) => {
+    const chk = document.getElementById('chkMapPinMode');
+    if (chk && chk.checked && !e.target.closest('[data-city-id]')) {
+      const gCoord = svgPointToGameCoord(e.clientX, e.clientY);
+      if (gCoord) {
+        APP_STATE.customPin = gCoord; APP_STATE.livePlayer = null;
+        const near = findNearestCity(gCoord.x, gCoord.z);
+        if (near) { APP_STATE.originCityId = near.city.id; document.getElementById('selectOriginCity').value = near.city.id; }
+        APP_STATE.scopeMode = 'player'; updateScopeButtons(); refreshAllData();
+      }
+    }
+  });
+}
+
+function renderMapSvg(stats, rDirect, rSmart) {
+  const svg = document.getElementById('graphicMapSvg');
+  let vb = '0 0 1000 640';
+  const centerCoord = getActiveCenterCoord();
+  if (APP_STATE.mapZoomMode === 'local' && centerCoord) {
+    const p = mapCoordToSvg(centerCoord.x, centerCoord.z);
+    const w = 310, h = 200;
+    vb = `${Math.max(0, Math.min(1000 - w, p.x - w / 2)).toFixed(1)} ${Math.max(0, Math.min(640 - h, p.y - h / 2)).toFixed(1)} ${w} ${h}`;
+  }
+  svg.setAttribute('viewBox', vb);
+  const isLocal = APP_STATE.mapZoomMode === 'local', sc = isLocal ? 0.55 : 1;
+  let out = `<rect x="0" y="0" width="1000" height="640" fill="#06080a"/>`;
+  for (let gx = 100; gx < 1000; gx += 100) out += `<line x1="${gx}" y1="0" x2="${gx}" y2="640" stroke="#10151b" stroke-width="1"/>`;
+  for (let gy = 80; gy < 640; gy += 80) out += `<line x1="0" y1="${gy}" x2="1000" y2="${gy}" stroke="#10151b" stroke-width="1"/>`;
+
+  const pDov = mapCoordToSvg(CITY_MAP['dover'].x, CITY_MAP['dover'].z), pCal = mapCoordToSvg(CITY_MAP['calais'].x, CITY_MAP['calais'].z);
+  out += `<line x1="${pDov.x}" y1="${pDov.y}" x2="${pCal.x}" y2="${pCal.y}" stroke="#1d4460" stroke-width="${5 * sc}" stroke-dasharray="4 3"/>`;
+
+  const dKeys = new Set(rDirect ? rDirect.edges.map(e => [e.from, e.to].sort().join('-')) : []);
+  const sKeys = new Set(rSmart ? rSmart.edges.map(e => [e.from, e.to].sort().join('-')) : []);
+
+  ETS2_HIGHWAYS.forEach(([idA, idB]) => {
+    const cA = CITY_MAP[idA], cB = CITY_MAP[idB];
+    if (!cA || !cB) return;
+    if ((cA.promods || cB.promods) && !(APP_STATE.activeServer && APP_STATE.activeServer.promods)) return;
+    const pA = mapCoordToSvg(cA.x, cA.z), pB = mapCoordToSvg(cB.x, cB.z);
+    const traf = evaluateEdgeTraffic(idA, idB, stats), sev = getSeverityStyle(traf), key = [idA, idB].sort().join('-');
+    const sw = (traf >= 60 ? 5.2 : (traf >= 20 ? 3.8 : 2.6)) * sc;
+    out += `<line x1="${pA.x.toFixed(1)}" y1="${pA.y.toFixed(1)}" x2="${pB.x.toFixed(1)}" y2="${pB.y.toFixed(1)}" stroke="${sev.hex}" stroke-width="${sw}" stroke-linecap="round" opacity="${traf > 0 ? 0.95 : 0.65}"/>`;
+    if (APP_STATE.scopeMode === 'player' && dKeys.has(key)) out += `<line x1="${pA.x.toFixed(1)}" y1="${pA.y.toFixed(1)}" x2="${pB.x.toFixed(1)}" y2="${pB.y.toFixed(1)}" stroke="#ffffff" stroke-width="${2.0 * sc}" stroke-dasharray="${4 * sc} ${3 * sc}"/>`;
+    else if (APP_STATE.scopeMode === 'player' && sKeys.has(key) && !dKeys.has(key)) out += `<line x1="${pA.x.toFixed(1)}" y1="${pA.y.toFixed(1)}" x2="${pB.x.toFixed(1)}" y2="${pB.y.toFixed(1)}" stroke="#ebba00" stroke-width="${2.0 * sc}" stroke-dasharray="${3 * sc} ${3 * sc}"/>`;
+  });
+
+  APP_STATE.nearbyTrucks.forEach(t => {
+    const pt = mapCoordToSvg(t.x, t.z);
+    out += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${2 * sc}" fill="#ffdf6e" opacity="0.85"/>`;
+  });
+
+  const rNodes = new Set(rDirect ? rDirect.nodes : []);
+  const hubs = ['london','calais','duisburg','koln','frankfurt','prague','berlin','hamburg','munchen','zurich','innsbruck','milano','paris','wien','warszawa','oslo','rotterdam'];
+  ETS2_CITIES.forEach(c => {
+    if (c.promods && !(APP_STATE.activeServer && APP_STATE.activeServer.promods)) return;
+    const p = mapCoordToSvg(c.x, c.z), cnt = stats.cityCounts[c.id] || 0, sev = getSeverityStyle(cnt);
+    const isOri = (APP_STATE.scopeMode === 'player' && c.id === APP_STATE.originCityId);
+    const isDst = (APP_STATE.scopeMode === 'player' && c.id === APP_STATE.destCityId);
+    const r = ((cnt >= 40 ? 5.2 : 3.5) + (isOri || isDst ? 1.8 : 0)) * sc;
+    out += `<g data-city-id="${c.id}" style="cursor:pointer;" onclick="onMapCityClick('${c.id}')">`;
+    out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="#06080a" stroke="${rNodes.has(c.id) ? '#ffffff' : sev.hex}" stroke-width="${2 * sc}"/>`;
+    if (isLocal || cnt >= 15 || isOri || isDst || rNodes.has(c.id) || hubs.includes(c.id)) {
+      const txt = safeDisplayText(`${c.ja}${cnt >= 15 ? '(' + cnt + ')' : ''}`);
+      out += `<text x="${p.x.toFixed(1)}" y="${(p.y - r - 3 * sc).toFixed(1)}" fill="${isOri ? '#ffffff' : (isDst ? '#ebba00' : (cnt >= 40 ? '#ff6961' : '#dce3ea'))}" font-size="${isLocal ? 7.2 : 9.4}" font-weight="${cnt >= 30 || isOri ? '700' : '500'}" text-anchor="middle" stroke="#06080a" stroke-width="2" paint-order="stroke">${txt}</text>`;
+    }
+    out += `</g>`;
+  });
+
+  if (APP_STATE.scopeMode === 'player' && centerCoord) {
+    const me = mapCoordToSvg(centerCoord.x, centerCoord.z), rad = 8.5 * sc;
+    out += `<g transform="translate(${me.x.toFixed(1)}, ${me.y.toFixed(1)})"><circle r="${rad * 1.4}" fill="rgba(255,255,255,0.18)" stroke="#ffffff" stroke-width="${1.2 * sc}"/><polygon points="0,-${rad} ${rad * 0.72},${rad * 0.72} 0,${rad * 0.35} -${rad * 0.72},${rad * 0.72}" fill="#ffffff" stroke="#005b3c" stroke-width="${1.4 * sc}" transform="rotate(${centerCoord.heading || 0})"/></g>`;
+  }
+  svg.innerHTML = out;
+}
+
+function renderIcBoard(stats, rDirect) {
+  const listEl = document.getElementById('icSequenceList'), titleEl = document.getElementById('icSeqTitle'), badgeEl = document.getElementById('icSeqCountBadge');
+  const ori = CITY_MAP[APP_STATE.originCityId] || ETS2_CITIES[0], cruise = getActiveTruck().cruiseKmh || 90;
+  let rows = [];
+  if (APP_STATE.scopeMode === 'player' && rDirect) {
+    titleEl.textContent = safeDisplayText(`${ori.ja} > ${CITY_MAP[APP_STATE.destCityId].ja} 所要時間`);
+    badgeEl.textContent = rDirect.edges.length + '区間';
+    let accKm = 0, accMin = 0;
+    rows.push({ city: ori, km: 0, min: 0, traf: stats.cityCounts[ori.id] || 0, onRoute: true, tag: '現在地' });
+    rDirect.edges.forEach(e => {
+      accKm += e.dist;
+      const spd = e.traf >= 60 ? Math.min(38, cruise) : (e.traf >= 20 ? Math.min(62, cruise) : cruise);
+      accMin += Math.round((e.dist / spd) * 60);
+      rows.push({ city: CITY_MAP[e.to], km: accKm, min: accMin, traf: Math.max(e.traf, stats.cityCounts[e.to] || 0), onRoute: true });
+    });
+  } else if (APP_STATE.scopeMode === 'player') {
+    titleEl.textContent = safeDisplayText(`${ori.ja} 近隣主要IC`); badgeEl.textContent = '近隣8IC';
+    rows = ETS2_CITIES.filter(c => c.id !== ori.id && (!c.promods || (APP_STATE.activeServer && APP_STATE.activeServer.promods)))
+      .map(c => { const km = coordDistKm(ori.x, ori.z, c.x, c.z), traf = stats.cityCounts[c.id] || 0; return { city: c, km, min: Math.round((km / (traf >= 60 ? 45 : cruise)) * 60), traf, onRoute: false }; })
+      .sort((a, b) => a.km - b.km).slice(0, 8);
+  } else {
+    titleEl.textContent = '主要ジャンクション案内'; badgeEl.textContent = '主要8IC';
+    ['calais','duisburg','koln','frankfurt','nurnberg','prague','innsbruck','zurich'].forEach(id => { rows.push({ city: CITY_MAP[id], km: null, min: null, traf: stats.cityCounts[id] || 0, onRoute: false }); });
+  }
+  listEl.innerHTML = rows.map(r => {
+    const sev = getSeverityStyle(r.traf), sapaHtml = (r.city.sapa || []).map(s => `<span class="sapa-tag">${s}</span>`).join('');
+    const valTxt = r.tag ? r.tag : (r.min !== null ? `約${r.min}分` : `${r.traf}台`), subTxt = (r.km !== null && !r.tag) ? `${r.km}km ${sev.label}` : sev.label;
+    return `<div class="ic-row ${r.onRoute ? 'on-route' : ''}" onclick="onMapCityClick('${r.city.id}')"><span class="route-tag ic-box">${r.city.ic}</span><div><div style="font-size:15.5px; font-weight:700;">${safeDisplayText(r.city.ja)} <span style="font-size:11px; opacity:0.85;">[${r.city.route}]</span></div><div style="font-size:11px; opacity:0.88;">${safeDisplayText(asciiCity(r.city.en))}</div><div class="sapa-row">${sapaHtml}</div></div><div class="ic-led-cell"><div class="${sev.cls}">${safeDisplayText(valTxt)}</div><div style="font-size:10px; color:#b7c2cc;">${safeDisplayText(subTxt)}</div></div></div>`;
+  }).join('');
+}
+
+function renderRadio(stats, rDirect, rSmart) {
+  const srv = APP_STATE.activeServer ? APP_STATE.activeServer.name : 'Simulation 1';
+  const sorted = [...APP_STATE.traffic].sort((a, b) => b.players - a.players), t1 = sorted[0], t2 = sorted[1];
+  let script = `ハイウェイラジオ欧州線。${srv}の交通情報です。`;
+  if (APP_STATE.scopeMode === 'player') {
+    const ori = CITY_MAP[APP_STATE.originCityId] || ETS2_CITIES[0];
+    script += `現在地 ${ori.ja}付近 ${stats.cityCounts[ori.id] || 0}台。`;
+    if (rDirect) {
+      const dst = CITY_MAP[APP_STATE.destCityId];
+      script += `${dst.ja}まで約${rDirect.totalKm}キロ、所要時間約${rDirect.totalMinutes}分。`;
+      if (rDirect.worstTraffic >= 40) {
+        script += `${rDirect.worstLocName}付近で${rDirect.worstTraffic}台の渋滞。`;
+        if (rSmart && rSmart.nodes.join(',') !== rDirect.nodes.join(',')) script += `${rSmart.nodes.slice(1, -1).map(id => CITY_MAP[id].ja).join(' ')}経由の迂回が有効です。`;
+      } else script += `経路はおおむね順調です。`;
+    }
+  } else {
+    if (t1) script += `最大混雑は${t1.name}の${t1.players}台。`;
+    if (t2) script += `続いて${t2.name}が${t2.players}台です。`;
+  }
+  script += `車間距離を保って安全運転でお進みください。`;
+  document.getElementById('radioScriptBox').textContent = safeDisplayText(script);
+  APP_STATE.currentRadioScript = script;
+}
+
+function renderGates() {
+  const grid = document.getElementById('serversGateGrid');
+  const activeId = APP_STATE.activeServer ? APP_STATE.activeServer.id : null;
+  grid.innerHTML = APP_STATE.servers.map(s => {
+    const pct = Math.min(100, Math.round((s.players / Math.max(1, s.maxplayers)) * 100));
+    const barColor = pct >= 85 ? 'var(--led-red)' : (pct >= 50 ? 'var(--led-amber)' : 'var(--led-green)');
+    const topCls = !s.online ? 'closed' : (s.promods ? 'promods' : (s.collisions ? '' : 'general'));
+    const lane = !s.online ? '閉鎖' : (s.promods ? 'ProMods' : (s.collisions ? 'ETC' : '一般'));
+    const slug = s.krashnzSlug ? s.krashnzSlug.slug : String(s.id);
+    const spdSvg = s.speedlimiter > 0
+      ? `<svg width="22" height="22" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#fff" stroke="#d91e18" stroke-width="3.5"/><text x="16" y="20" font-size="11" font-weight="800" fill="#111" text-anchor="middle">${s.speedlimiter}</text></svg>`
+      : `<svg width="22" height="22" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#fff" stroke="#666" stroke-width="2"/><line x1="6" y1="26" x2="26" y2="6" stroke="#333" stroke-width="2.5"/></svg>`;
+    return `<div class="gate-card ${s.id === activeId ? 'active' : ''}" onclick="selectServer('${escapeHtml(slug)}', ${s.id})"><div class="gate-top ${topCls}"><span>${safeDisplayText(s.game + ' ' + (s.shortname || s.name))}</span><span>${lane}</span></div><div class="gate-body"><div style="display:flex; justify-content:space-between; align-items:center;"><span><strong>${s.players.toLocaleString()}</strong> / ${s.maxplayers.toLocaleString()}</span>${spdSvg}</div><div class="gate-meter"><div class="gate-meter-fill" style="width:${pct}%; background:${barColor};"></div></div><div style="font-size:10.5px; color:#9da7b0; display:flex; justify-content:space-between;"><span>混雑率 ${pct}%</span><span>${s.queue > 0 ? '待 ' + s.queue : '待ちなし'}</span></div></div></div>`;
+  }).join('');
+}
+
+function renderTrafficList() {
+  const el = document.getElementById('trafficTableScroll'), q = normalizeText(document.getElementById('inputFilterLocation').value);
+  const fType = document.getElementById('selectFilterType').value, center = getActiveCenterCoord();
+  let list = APP_STATE.traffic.map(item => { const m = matchTrafficToCity(item.name); return { ...item, matched: m, distKm: (center && m) ? coordDistKm(center.x, center.z, m.x, m.z) : null }; });
+  if (q) { const rawQ = document.getElementById('inputFilterLocation').value; list = list.filter(x => normalizeText(x.name).includes(q) || (x.matched && x.matched.ja.includes(rawQ))); }
+  if (fType === 'nearby') list = list.filter(x => x.distKm !== null && x.distKm <= 700).sort((a, b) => a.distKm - b.distKm);
+  else if (fType === 'busy') list = list.filter(x => x.players >= 15);
+  else if (fType !== 'all') list = list.filter(x => x.type === fType);
+  document.getElementById('trafficListHeader').textContent = `地点別混雑状況 (${list.length}件)`;
+  if (list.length === 0) { el.innerHTML = `<div style="padding:14px; text-align:center; color:#88929b;">データ受信中または該当なし</div>`; return; }
+  el.innerHTML = list.slice(0, 120).map((it, i) => {
+    const sev = getSeverityStyle(it.players), ja = it.matched ? ` (${it.matched.ja})` : '', sub = it.distKm !== null ? `${it.distKm}km` : it.type;
+    const click = it.matched ? `onclick="onMapCityClick('${it.matched.id}')"` : '';
+    return `<div class="traffic-item" ${click}><span style="color:#7d8690;">${i + 1}</span><div><strong>${safeDisplayText(it.name)}</strong><span style="color:#9ad6b8; font-size:11px;">${safeDisplayText(ja)}</span></div><span style="font-size:11px; color:#9da7b0;">${safeDisplayText(sub)}</span><span style="color:${sev.hex}; font-weight:700; text-align:center;">${sev.label}</span><span style="color:${sev.hex}; font-weight:700; text-align:right;">${it.players} 台</span></div>`;
+  }).join('');
+}
+
+/* ===== 操作系 ===== */
+async function toggleKioskMode() {
+  APP_STATE.kioskMode = !APP_STATE.kioskMode;
+  document.body.classList.toggle('kiosk-mode', APP_STATE.kioskMode);
+  if (APP_STATE.kioskMode) {
+    try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) {}
+    try { if ('wakeLock' in navigator) APP_STATE.wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  } else {
+    try { if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen(); } catch (e) {}
+    if (APP_STATE.wakeLock) { try { await APP_STATE.wakeLock.release(); } catch (e) {} APP_STATE.wakeLock = null; }
+  }
+  renderAllUI();
+}
+function toggleScopeFromKiosk() { setScopeMode(APP_STATE.scopeMode === 'global' ? 'player' : 'global'); }
+function selectServer(slug, id) { APP_STATE.selectedServerKey = slug || String(id); refreshAllData(); }
+function setScopeMode(mode) { APP_STATE.scopeMode = mode; updateScopeButtons(); renderAllUI(); }
+function updateScopeButtons() {
+  document.getElementById('btnScopeGlobal').classList.toggle('active', APP_STATE.scopeMode === 'global');
+  document.getElementById('btnScopePlayer').classList.toggle('active', APP_STATE.scopeMode === 'player');
+}
+function setLocationSource(src) {
+  APP_STATE.locationSource = src;
+  const map = { mytruck: 'MyTruck', manual: 'Manual', tmp: 'Tmp', telemetry: 'Telemetry' };
+  Object.keys(map).forEach(k => {
+    document.getElementById('tabSrc' + map[k]).classList.toggle('active', src === k);
+    document.getElementById('pane' + map[k]).style.display = (src === k) ? '' : 'none';
+  });
+}
+function setMapZoomMode(mode) {
+  APP_STATE.mapZoomMode = mode;
+  document.getElementById('btnMapAll').classList.toggle('active', mode === 'all');
+  document.getElementById('btnMapLocal').classList.toggle('active', mode === 'local');
+  const stats = getTrafficStatsMap();
+  renderMapSvg(stats, APP_STATE.scopeMode === 'player' ? findHighwayRoute(APP_STATE.originCityId, APP_STATE.destCityId, false, stats) : null, APP_STATE.scopeMode === 'player' ? findHighwayRoute(APP_STATE.originCityId, APP_STATE.destCityId, true, stats) : null);
+}
+function setVmsPage(page, btn) {
+  APP_STATE.vmsPage = page;
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const stats = getTrafficStatsMap();
+  renderVms(stats, APP_STATE.scopeMode === 'player' ? findHighwayRoute(APP_STATE.originCityId, APP_STATE.destCityId, false, stats) : null, APP_STATE.scopeMode === 'player' ? findHighwayRoute(APP_STATE.originCityId, APP_STATE.destCityId, true, stats) : null);
+}
+function onManualRouteChange() {
+  APP_STATE.originCityId = document.getElementById('selectOriginCity').value;
+  APP_STATE.destCityId = document.getElementById('selectDestCity').value;
+  APP_STATE.livePlayer = null; APP_STATE.customPin = null;
+  if (APP_STATE.scopeMode === 'player') renderAllUI();
+}
+function applyManualAsPlayer() { onManualRouteChange(); setScopeMode('player'); refreshAllData(); }
+function applyPreset(oriId, dstId) {
+  APP_STATE.originCityId = oriId; APP_STATE.destCityId = dstId; APP_STATE.customPin = null;
+  document.getElementById('selectOriginCity').value = oriId; document.getElementById('selectDestCity').value = dstId;
+  setScopeMode('player');
+}
+function onMapCityClick(cityId) {
+  if (!CITY_MAP[cityId]) return;
+  APP_STATE.originCityId = cityId; APP_STATE.customPin = null;
+  document.getElementById('selectOriginCity').value = cityId;
+  setScopeMode('player'); refreshAllData();
+}
+function trackTmpPlayer() { if (!document.getElementById('inputTmpQuery').value.trim()) return; document.getElementById('tmpTrackStatus').textContent = '検索中...'; refreshAllData(); }
+function toggleTelemetryPolling() {
+  const btn = document.getElementById('btnStartTelemetry'), st = document.getElementById('telemetryStatus');
+  if (APP_STATE.telemetryTimer) { clearInterval(APP_STATE.telemetryTimer); APP_STATE.telemetryTimer = null; btn.textContent = '接続'; st.textContent = '停止'; return; }
+  const poll = async () => {
+    try {
+      const d = await (await fetch(document.getElementById('inputTelemetryUrl').value.trim())).json();
+      if (d && d.truck && d.truck.placement) {
+        const px = Number(d.truck.placement.x), pz = Number(d.truck.placement.z), spd = Math.round(Math.abs(d.truck.speed || 0));
+        APP_STATE.livePlayer = { name: '自車', x: px, z: pz, heading: Math.round(((d.truck.placement.heading || 0) * -360 + 360) % 360) };
+        APP_STATE.customPin = null;
+        const near = findNearestCity(px, pz);
+        if (near) { APP_STATE.originCityId = near.city.id; document.getElementById('selectOriginCity').value = near.city.id; }
+        if (d.job && d.job.destinationCity) { const dm = matchTrafficToCity(d.job.destinationCity); if (dm) { APP_STATE.destCityId = dm.id; document.getElementById('selectDestCity').value = dm.id; } }
+        APP_STATE.scopeMode = 'player'; updateScopeButtons();
+        st.textContent = `接続中 ${spd}km/h (${near ? near.city.ja : '-'})`; renderAllUI();
+      }
+    } catch (e) { st.textContent = '未検出 (localhost:25555)'; }
+  };
+  poll(); APP_STATE.telemetryTimer = setInterval(poll, 2500); btn.textContent = '切断';
+}
+function cycleThemeMode() { const order = ['auto', 'night', 'day']; APP_STATE.themeMode = order[(order.indexOf(APP_STATE.themeMode) + 1) % order.length]; updateThemeDisplay(); }
+function updateThemeDisplay() {
+  const btn = document.getElementById('btnThemeToggle');
+  let isDay = false;
+  if (APP_STATE.themeMode === 'day') { isDay = true; btn.textContent = '昼間固定'; }
+  else if (APP_STATE.themeMode === 'night') { isDay = false; btn.textContent = '夜間固定'; }
+  else { isDay = (APP_STATE.gameTime.dayPhase === 'day'); btn.textContent = isDay ? '時刻連動(昼)' : '時刻連動(夜)'; }
+  document.body.classList.toggle('theme-day', isDay);
+}
+function toggleDemoMode() {
+  APP_STATE.demoMode = !APP_STATE.demoMode;
+  const btn = document.getElementById('btnDemoToggle');
+  btn.textContent = APP_STATE.demoMode ? '模擬データ中' : 'API接続';
+  btn.classList.toggle('active', APP_STATE.demoMode);
+  refreshAllData();
+}
+function playHighwayChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext; if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const t0 = ctx.currentTime + i * 0.14;
+      gain.gain.setValueAtTime(0.001, t0); gain.gain.exponentialRampToValueAtTime(0.11, t0 + 0.03); gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(t0); osc.stop(t0 + 0.45);
+    });
+  } catch (e) {}
+}
+function toggleHighwayRadioSpeech() {
+  const btn = document.getElementById('btnPlayRadio'); if (!('speechSynthesis' in window)) return;
+  if (window.speechSynthesis.speaking) { window.speechSynthesis.cancel(); btn.textContent = '音声再生'; return; }
+  playHighwayChime();
+  const text = APP_STATE.currentRadioScript || document.getElementById('radioScriptBox').textContent;
+  setTimeout(() => {
+    const utt = new SpeechSynthesisUtterance(text); utt.lang = 'ja-JP'; utt.rate = 1.04;
+    utt.onend = () => { btn.textContent = '音声再生'; };
+    btn.textContent = '停止'; window.speechSynthesis.speak(utt);
+  }, 620);
+}
+function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
+function buildOfflineFallbackData(srvKey) {
+  const servers = APP_STATE.servers.map((s, idx) => ({ ...s, players: [2145, 284, 118, 642][idx] || 100 }));
+  const active = servers.find(s => s.krashnzSlug.slug === srvKey || String(s.id) === srvKey) || servers[0];
+  return {
+    ok: true, servers, activeServer: active, gameTime: { hour: 21, minute: 15, formatted24h: '21:15', dayPhase: 'night' },
+    traffic: [
+      { name: 'Frankfurt - Prague', type: 'Road', players: 287 }, { name: 'Duisburg', type: 'City', players: 134 },
+      { name: 'Frankfurt am Main', type: 'City', players: 108 }, { name: 'Calais', type: 'City', players: 92 },
+      { name: 'Alpine Route', type: 'Road', players: 76 }, { name: 'Praha', type: 'City', players: 71 },
+      { name: 'Koln', type: 'City', players: 48 }, { name: 'Nurnberg', type: 'City', players: 44 }
+    ],
+    nearbyTrucks: [],
+    sources: { serversSource: '模擬モード', trafficSource: '模擬モード', diag: 'DEMO' }
+  };
+}
+</script>
+</body>
+</html>
